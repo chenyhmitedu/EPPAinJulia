@@ -42,17 +42,17 @@ function Recursive(B::NamedTuple, setting::Int64)
         haskey(bau, (:gdp0, years[1])) || error(bau_path, " has no gdp0 (written by an older refcalib run); rerun active/refcalib.jl (simu = 0) first")
     end
     spdir = joinpath(@__DIR__, "..", "savepoint", casename)
-    mkpath(spdir)
+    mkpath(spdir)       # If spdir already exists as a directory, Julia continues without changing its contents.
     println(simu == 0 ? "\nTFP calibration (simu = 0)" : "\nendogenous GDP, GPROD from bau.jld2 (simu = 1)")
     println("savepoint ", spdir)
     flush(stdout)
 
     MGE = Build(B, simu)
-    MGE.silent = false
-    jm  = jump_model(MGE)
-    JuMP.unset_silent(jm)
+    MGE.silent = false                              # Set verbosity at the MPSGE level
+    jm  = jump_model(MGE)                           
+    JuMP.unset_silent(jm)                           # Set verbosity on the underlying JuMP model.
 
-    lv(x)    = try value(x) catch; NaN end                                  # level of a variable or parameter, NaN if none
+    lv(x)    = try value(x) catch; NaN end          # level of a variable or parameter, NaN if none
     ok(st)   = st in (JuMP.MOI.LOCALLY_SOLVED, JuMP.MOI.ALMOST_LOCALLY_SOLVED, JuMP.MOI.OPTIMAL)
     gap()    = maximum(r -> (tg = lv(MGE[:gdp0][r]); rg = lv(MGE[:RGDP][r]);   # largest |RGDP / gdp0 - 1|
                    isfinite(tg) && isfinite(rg) && tg != 0 ? abs(rg / tg - 1) : Inf), REGIONS)
