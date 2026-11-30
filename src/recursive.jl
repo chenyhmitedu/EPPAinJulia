@@ -80,22 +80,48 @@ function Recursive(B::NamedTuple, setting::Int64)
         end
     end
 
-    function solve(; tol = 1e-5, iters = 20_000, prox = 0.0, restarts = 3)     # PATH with explicit options; returns (status, residual)
-        if !haskey(JuMP.object_dictionary(jm), :z_p)  # let MPSGE build the MCP once
-            MGE.silent = true
-            MPSGE.solve!(MGE; cumulative_iteration_limit = 0, output = "no")
-            MGE.silent = false
+    # The ; in the function definition makes tol, iters, prox, and restarts keyword arguments. 
+    # The function has zero positional arguments. You can override any default by name, in any order.
+
+    function solve(; tol = 1e-5, iters = 20_000, prox = 0.0, restarts = 3)      # PATH with explicit options; returns (status, residual)
+        if !haskey(JuMP.object_dictionary(jm), :z_p)    # :z_p is a JuMP object that will be created during MPSGE's model construction
+            MGE.silent = true                           # Suppress solver output during the following operation
+            MPSGE.solve!(MGE; cumulative_iteration_limit = 0, output = "no")    # A model-initialization step rather than as a normal solve
+            MGE.silent = false                          # Restores the original intended output behavior
         end
-        JuMP.unset_silent(jm)
-        kw = unsafe_backend(jm).ext[:kwargs]
-        empty!(kw)
+        JuMP.unset_silent(jm)                           # Tells JuMP to turn off silent mode, allowing solver output to be displayed
+        
+        kw = unsafe_backend(jm).ext[:kwargs]            # That line gets the dictionary of PATH solver options, so the next solve runs with exactly the settings solve() wants
+                                                        # unsafe_backend(jm) returns the PATH optimizer underneath the JuMP model, and 
+                                                        # its ext[:kwargs] dict is what PATH receives as keyword options when JuMP.optimize!(jm) runs
+                                                        # [:kwargs] retrieves the dictionary entry whose key is the Julia symbol :kwargs
+        empty!(kw)                                      # Delete every entry in PATH's options dict, so the solve that follows uses only the options merged in on the next line
         merge!(kw, Dict{Symbol,Any}(
             :cumulative_iteration_limit => iters, :minor_iteration_limit => 100_000, :major_iteration_limit => 400,
             :convergence_tolerance => tol, :proximal_perturbation => prox, :restart_limit => restarts,
             :output => "yes", :output_major_iterations => "yes", :output_major_iterations_frequency => 1,
             :output_minor_iterations => "yes", :output_minor_iterations_frequency => 500,
             :output_crash_iterations => "yes", :output_restart_log => "yes", :output_final_summary => "yes"))
+                                                        # Write this solve's PATH options into the dict that was just cleared
+            #= 
+            empty!(kw) only clears the options you've overridden yourself, and PATH's built-in defaults stay as they are. Those defaults live inside 
+            the PATH library, not in kw. When optimize! runs, PATH starts from its own defaults and then applies whatever entries kw has. So an empty kw 
+            means "run PATH with stock settings," and the merge! afterward overrides just the 14 options it lists.
+            =#
+
         JuMP.optimize!(jm)
+
+            #=
+            JuMP passes the current MCP to PATH, and PATH runs with its defaults plus the options in kw, then writes the solution back into jm. It's called on 
+            jm directly instead of through MPSGE.solve!(MGE) because MPSGE.solve! would apply its own keyword options and replace the ones just set in kw. 
+            Calling JuMP directly keeps full control over the PATH settings, so the fallback solves can change prox, iters and tol.
+            =#
+
+            #=
+            opt = ... finds the actual PATH optimizer object so the next line can read PATH's solution info from it. If b has an optimizer field and that field 
+            isn't nothing, it takes what's inside. Otherwise it uses b itself. Either way, opt ends up being the PATHSolver.Optimizer.
+            =#
+
         flush(stdout)
         b   = unsafe_backend(jm)
         opt = hasproperty(b, :optimizer) && getfield(b, :optimizer) !== nothing ? getfield(b, :optimizer) : b
@@ -103,9 +129,10 @@ function Recursive(B::NamedTuple, setting::Int64)
         return termination_status(jm), (sol === nothing ? NaN : sol.info.residual)
     end
 
-    rows = NamedTuple[]
-    stt, res = JuMP.MOI.OPTIMIZE_NOT_CALLED, NaN
-    finished = false
+    # Set up the state that the period loop fills in and that the end of Recursive reads.
+    rows = NamedTuple[]                                 # Create an empty list to collect one summary record per region and period as the loop runs.
+    stt, res = JuMP.MOI.OPTIMIZE_NOT_CALLED, NaN        # Initialize the solver's termination status and residual in the outer scope before the loop starts.
+    finished = false                                    # Track if the run made it through the final period. = true after the last year passes its check and saves (see next finished). 
 
     for (k, year) in enumerate(years)
 
