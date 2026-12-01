@@ -29,8 +29,7 @@ end
 function Recursive(B::NamedTuple, setting::Int64)
 
     simu     = isdefined(Main, :simu) ? Int(Main.simu) : Int(setting)       # 0: TFP calibration (refcalib), 1: GPROD from bau.jld2
-    policy   = isdefined(Main, :policy) ? Main.policy : :ref                # :cpq caps CO2 at bau ftotco20 * rer
-    rer      = isdefined(Main, :rer) ? Main.rer : (r, t) -> 1.0
+    rer      = isdefined(Main, :rer) ? Main.rer : nothing                   # CO2 cap factor rer(r, t) from the scenario file; nothing = no cap (refcalib, ref)
     casename = isdefined(Main, :filename) ? splitext(basename(Main.filename))[1] : "refcalib"
     years    = B.year
 
@@ -41,6 +40,7 @@ function Recursive(B::NamedTuple, setting::Int64)
         bau = JLD2.load(bau_path, "bau")
         haskey(bau, (:gdp0, years[1])) || error(bau_path, " has no gdp0 (written by an older refcalib run); rerun active/refcalib.jl (simu = 0) first")
     end
+    rer === nothing || simu == 1 || error("a scenario that defines rer (CO2 cap) needs simu = 1, since the cap is built from bau.jld2")
     spdir = joinpath(@__DIR__, "..", "savepoint", casename)
     mkpath(spdir)       # If spdir already exists as a directory, Julia continues without changing its contents.
     println(simu == 0 ? "\nTFP calibration (simu = 0)" : "\nendogenous GDP, GPROD from bau.jld2 (simu = 1)")
@@ -146,9 +146,9 @@ function Recursive(B::NamedTuple, setting::Int64)
                 k == 1 && set_value!(MGE[:gdp0][r], bau[(:gdp0, year)][r])
             end
         end
-        policy == :cpq && !haskey(bau, (:ftotco20, year)) && error("bau.jld2 has no ftotco20 for $year; run active/refcalib.jl first")
-        for r in REGIONS                                                  # CO2 cap: binding only under :cpq
-            set_value!(MGE[:co2cap][r], policy == :cpq ? bau[(:ftotco20, year)][r] * float(rer(Symbol(lowercase(string(r))), year)) : 1.0e6 * B.ftotco20[r])
+        rer === nothing || haskey(bau, (:ftotco20, year)) || error("bau.jld2 has no ftotco20 for $year; run active/refcalib.jl first")
+        for r in REGIONS                                                  # CO2 cap: bau ftotco20 * rer if the scenario defines rer, otherwise non-binding
+            set_value!(MGE[:co2cap][r], rer === nothing ? 1.0e6 * B.ftotco20[r] : bau[(:ftotco20, year)][r] * float(rer(Symbol(lowercase(string(r))), year)))
         end
 
         if k == 1                                                         # Benchmark
