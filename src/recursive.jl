@@ -66,7 +66,14 @@ function Recursive(B::NamedTuple, setting::Int64)
         MPSGE.update_internal_start_values!(MGE)
     end
 
-    function scale!(fac)                            # scale quantity starts by the regional capital growth
+    #=
+    1) The function does not change the actual variable values or solve the model. It only updates their starting 
+        values to provide initial guesses for the next model solution. 
+    2) fac is an input argument to the function, not a variable created inside scale!
+    3) Role: scale quantity starts by the regional capital growth. Without it, cpq works much harder to solve.
+    =#
+
+    function scale!(fac)
         world = sum(values(fac)) / max(length(fac), 1)
         for v in all_variables(jm)
             JuMP.is_fixed(v) && continue
@@ -76,7 +83,7 @@ function Recursive(B::NamedTuple, setting::Int64)
             (s === nothing || !isfinite(s) || s == 0) && continue
             m = match(r"\[([^\]]+)\]$", n)
             reg = m === nothing ? nothing : Symbol(strip(split(m.captures[1], ",")[end]))
-            set_start_value(v, s * (reg !== nothing && haskey(fac, reg) ? fac[reg] : world))
+            set_start_value(v, s * (reg !== nothing && haskey(fac, reg) ? fac[reg] : world))    # Rescale the starting value
         end
     end
 
@@ -174,14 +181,20 @@ function Recursive(B::NamedTuple, setting::Int64)
             kfac = Dict{Symbol,Float64}()
             kold = Dict{Symbol,Float64}()
             for r in REGIONS
+                
+                # Labor endowment
                 pop0 = B.popa_eppa[(prev, r)]
                 set_value!(MGE[:l0][r], max(lprev[r] * (pop0 == 0 ? 1.0 : B.popa_eppa[(year, r)] / pop0), 1e-8))
+                
+                # Capital endowment
                 scale = (B.kapital[r] - B.kapital[r] * (1 - DPE)^(years[3] - years[2])) / (0.95 * ROR * B.inv0[r])
                 boost = k - 1 > 5 ? 1.0 : (r == :mex ? 1.05^(6 - k) : 1.10^(7 - k))
                 kold[r] = lv(MGE[:k0][r])
                 knew = scale * ROR * B.inv0[r] * max(lv(MGE[:INV][r]), 0.0) * boost + kold[r] * (1 - DPE)^dt
                 set_value!(MGE[:k0][r], max(knew, 1e-8))
                 kfac[r] = kold[r] > 0 ? knew / kold[r] : 1.0
+                
+                # The only reason recursive.jl still updates gdp0 under simu != 0 is for reporting and diagnostics
                 set_value!(MGE[:gdp0][r], simu == 0 ? gprev[r] * (1 + B.argdpgrrate[(prev, r)])^dt : bau[(:gdp0, year)][r])
             end
             scale!(kfac)
