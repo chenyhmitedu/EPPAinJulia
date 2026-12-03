@@ -704,6 +704,24 @@ function Uno_data(data::Dict)
         for r in REGIONS, rr in REGIONS, i in SECTORS
     )
 
+    # Dictionaries created for calculating electricity price
+
+    eprod0 = Dict(
+        r => sum(get(data["eprod_"], (i, r), 0) for i in TECH)
+        for r in REGIONS
+    )
+
+    eprod0_over_xp0 = Dict(
+        r => begin
+            val = if (data["xp0"][r, :elec] != 0)
+                eprod0[r]/data["xp0"][r, :elec]
+            else
+                0.0
+            end
+        end
+        for r in REGIONS
+    )
+
     datac["kapital"]     = kapital
     datac["labor"]       = labor
     datac["ffact"]       = ffact
@@ -787,6 +805,8 @@ function Uno_data(data::Dict)
     datac["ftotco20"]    = ftotco20
     datac["cperv"]       = cperv
     datac["cscale"]      = cscale
+    datac["eprod0"]      = eprod0
+    datac["eprod0_over_xp0"] = eprod0_over_xp0
 
     return datac
 
