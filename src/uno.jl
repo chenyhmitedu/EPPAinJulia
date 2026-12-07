@@ -25,6 +25,8 @@ const NOT_AENOE = [:food, :othr, :serv, :tran, :dwe]
 const LKR       = [:lab, :cap, :res]
 const LK        = [:lab, :cap]
 const PRIMARY   = [:lab, :cap, :lnd, :res]
+const BTECH     = [:colcap30, :colcap95, :ngcc, :ngcap, :bioelec, :bioccs, :advnucl, :solarstore, :wind, :solar, :windbio, :windgas]
+const BENGR     = [:output_pretax, :output_aftertax, :output_taxrate, :cost_labor, :cost_capital, :cost_fuel, :cost_tnd, :markup, :eta]
 
 # Same user groups as the 20261107 carbon pass-through: one activity for
 # industry (sectors and power technologies), one for household transport, and
@@ -722,6 +724,126 @@ function Uno_data(data::Dict)
         for r in REGIONS
     )
 
+    # Dictionaries created for the cost structures of backstop power technologies
+
+    bout = Dict(
+        (i, r) => data["lcoe"][:output_pretax, i] * data["lcoe"][r, :elec_price_scalar]
+        for i in BTECH, r in REGIONS
+    )
+
+    binl = Dict(
+        (i, r) => data["lcoe"][:cost_labor, i]
+        for i in BTECH, r in REGIONS
+    )
+
+    bink = Dict(
+        (i, r) => data["lcoe"][:cost_capital, i] * data["lcoe"][r, :cap_scalar]
+        for i in BTECH, r in REGIONS
+    )
+
+    binf = Dict(
+        (i, r) => begin
+            val = if i in [:colcap30, :colcap95]
+                data["lcoe"][:cost_fuel, i] * data["lcoe"][r, :coal_price_scalar]
+            elseif i in [:ngcc, :ngcap, :ngt]
+                data["lcoe"][:cost_fuel, i] * data["lcoe"][r, :gas_price_scalar]
+            elseif i in [:bioelec, :bioccs]
+                data["lcoe"][:cost_fuel, i] * data["lcoe"][r, :bio_price_scalar]
+            else
+                0.0
+            end
+        end
+        for i in BTECH, r in REGIONS
+    )
+
+    bint = Dict(
+        (i, r) => data["lcoe"][:cost_tnd, i]
+        for i in BTECH, r in REGIONS
+    )
+
+    eta0 = Dict(
+        i => begin
+            val = if data["lcoe"][:eta, i] !== 0.0
+                data["lcoe"][:eta, i]
+            else
+                "n/a"
+            end
+        end
+        for i in BTECH
+    )
+
+    pfuel = Dict(
+        (e, j, r) => begin
+            val = if (e == :coal) && (ejuse_over_euse[e, j, r] !== 0)
+                1/ejuse_over_euse[e, j, r] * 10 / 10^3
+            elseif (e == :gas) && (ejuse_over_euse[e, j, r] !== 0)
+                1/ejuse_over_euse[e, j, r] * 10 / 10^3
+            elseif e == :bio
+                data["lcoe"][:price_bio, :bioelec] * data["lcoe"][r, :bio_price_scalar]
+            else
+                0.0
+            end
+        end  
+        for e in FB, j in TECH, r in REGIONS
+    )
+
+    pelec = Dict(
+        r => 1/eprod0_over_xp0[r] * 10 / 1000
+        for r in REGIONS
+    )
+
+    qfuel = Dict(
+        (i, r) => begin
+            val = if i in [:colcap30, :colcap95]
+                binf[i, r]/pfuel[:coal, :cele, r]
+            elseif i in [:ngcc, :ngcap, :ngt]
+                binf[i, r]/pfuel[:gas, :gele, r]
+            elseif i in [:bioelec, :bioccs]
+                binf[i, r]/pfuel[:bio, :rele, r]
+            else
+                0.0
+            end
+        end
+        for i in BTECH, r in REGIONS   
+    )
+
+    qelec = Dict(
+        (i, r) => bout[i, r]/pelec[r]
+        for i in BTECH, r in REGIONS
+    )
+
+    eta = Dict(
+        (i, r) => begin
+            val = if qfuel[i, r] !== 0.0
+                qelec[i, r]/qfuel[i, r]
+            elseif i == :advnucl
+                eta0[:advnucl]
+            else
+                "n/a"
+            end
+        end
+        for i in BTECH, r in REGIONS
+    )
+
+    bmkup = Dict(
+        (i, r) => (binl[i, r] + bink[i, r] + binf[i, r] + bint[i, r])
+                  / (bout[i, r] * (1-data["lcoe"][:output_taxrate, i]*data["lcoe"][r, :elec_taxr_scalar]))
+        for i in BTECH, r in REGIONS
+    )
+
+    check_eta = Dict(
+        r => begin
+            val = if eta[i, r] == eta0[i]
+                "eta passes check"
+            else
+                "eta fails check"
+            end
+        end
+        for i in BTECH, r in REGIONS
+    )
+
+
+
     datac["kapital"]     = kapital
     datac["labor"]       = labor
     datac["ffact"]       = ffact
@@ -807,6 +929,19 @@ function Uno_data(data::Dict)
     datac["cscale"]      = cscale
     datac["eprod0"]      = eprod0
     datac["eprod0_over_xp0"] = eprod0_over_xp0
+    datac["bout"]        = bout
+    datac["binl"]        = binl
+    datac["bink"]        = bink
+    datac["binf"]        = binf
+    datac["bint"]        = bint
+    datac["eta0"]        = eta0
+    datac["pfuel"]       = pfuel
+    datac["pelec"]       = pelec
+    datac["qfuel"]       = qfuel
+    datac["qelec"]       = qelec
+    datac["eta"]         = eta
+    datac["bmkup"]       = bmkup
+    datac["check_eta"]   = check_eta
 
     return datac
 
