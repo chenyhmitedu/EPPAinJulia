@@ -745,9 +745,9 @@ function Uno_data(data::Dict)
         (i, r) => begin
             val = if i in [:colcap30, :colcap95]
                 data["lcoe"][:cost_fuel, i] * data["lcoe"][r, :coal_price_scalar]
-            elseif i in [:ngcc, :ngcap, :ngt]
+            elseif i in [:ngcc, :ngcap, :ngt, :windgas]
                 data["lcoe"][:cost_fuel, i] * data["lcoe"][r, :gas_price_scalar]
-            elseif i in [:bioelec, :bioccs]
+            elseif i in [:bioelec, :bioccs, :windbio]
                 data["lcoe"][:cost_fuel, i] * data["lcoe"][r, :bio_price_scalar]
             else
                 0.0
@@ -758,6 +758,19 @@ function Uno_data(data::Dict)
 
     bint = Dict(
         (i, r) => data["lcoe"][:cost_tnd, i]
+        for i in BTECH, r in REGIONS
+    )
+
+    bintif = Dict(
+        (i, r) => begin
+            val = if i in [:colcap30, :colcap95]
+                data["lcoe"][:cost_fuel_taxrate, i] * data["lcoe"][r, :coal_taxr_scalar]
+            elseif i in [:ngcc, :ngcap, :ngt, :windgas]
+                data["lcoe"][:cost_fuel_taxrate, i] * data["lcoe"][r, :gas_taxr_scalar]
+            else
+                data["lcoe"][:cost_fuel_taxrate, i]
+            end
+        end
         for i in BTECH, r in REGIONS
     )
 
@@ -826,7 +839,7 @@ function Uno_data(data::Dict)
     )
 
     bmkup = Dict(
-        (i, r) => (binl[i, r] + bink[i, r] + binf[i, r] + bint[i, r])
+        (i, r) => (binl[i, r] + bink[i, r] + binf[i, r] * (1 + bintif[i, r]) + bint[i, r])
                   / (bout[i, r] * (1-data["lcoe"][:output_taxrate, i]*data["lcoe"][r, :elec_taxr_scalar]))
         for i in BTECH, r in REGIONS
     )
@@ -841,8 +854,6 @@ function Uno_data(data::Dict)
         end
         for i in BTECH, r in REGIONS
     )
-
-
 
     datac["kapital"]     = kapital
     datac["labor"]       = labor
@@ -934,6 +945,7 @@ function Uno_data(data::Dict)
     datac["bink"]        = bink
     datac["binf"]        = binf
     datac["bint"]        = bint
+    datac["bintif"]      = bintif
     datac["eta0"]        = eta0
     datac["pfuel"]       = pfuel
     datac["pelec"]       = pelec
