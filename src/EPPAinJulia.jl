@@ -18,6 +18,9 @@ module EPPAinJulia
     include("eppacore.jl")
     export EPPACore
 
+    include("backstop.jl")
+    export Backstop
+
     include("build.jl")
     export Build
 
