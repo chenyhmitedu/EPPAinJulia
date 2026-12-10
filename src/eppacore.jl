@@ -428,6 +428,14 @@ function EPPACore(MGE, B, simu::Integer = 0)
     return MGE
 end
 
+#=
+MPSGE.jl 0.7.2 automatically makes activity levels and commodity prices nonnegative. Variables declared with @sectors and 
+@commodities have a lower bound of 0, an upper bound of Inf, and a starting value of 1.0. EPPAinJulia’s core activities and 
+prices use those defaults. For normalized benchmark activities and prices, you can omit both the bounds and the starts. 
+[MPSGE variable defaults (line 1)](C:/Users/Henry/.julia/packages/MPSGE/JU5Bn/src/macros/@MPSGEvariable.jl:1)
+Source: CODEX
+=#
+
 
 
 

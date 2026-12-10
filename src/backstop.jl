@@ -44,7 +44,7 @@ function Backstop(MGE, B)
             @input(PL[r], B.binl[i, r] , s1)    
             @input(PK[r], B.bink[i, r] , s1)    
             @input(PK[r], B.bint[i, r] , s1)    
-            @input(PAC[:coal, r], B.binf[i, r] , s1)    
+            @input(PAC[:coal, r], B.binf[i, r] , s1, taxes = [Tax(RA[r], B.bintif[i, r])])    
             @input(PBF[i, r], 0.005, s)  
         end)
     end
@@ -61,7 +61,7 @@ function Backstop(MGE, B)
             @endowment(PG[r],          -grg[r])
             @endowment(PHOM[r],        B.homadj[r])
             @endowment(PT,             B.trnadj[r])
-            @endowment(PBF[:colcap30, r],       bres[:colcap30, r])
+            [@endowment(PBF[j, r],      bres[j, r]) for j in [:colcap30]]...
         end)
 
         # MGE.final_demands is a field of the model object, a dictionary where MPSGE collects all of those 
@@ -73,20 +73,22 @@ function Backstop(MGE, B)
         # Supply can't equal double the demand, so the model fails right away in 2023 without the code below.
         # `unique!` is a standard Julia function that removes repeated elements from a vector. The `!` means it 
         # changes the vector in place, Julia's naming convention for functions that modify their argument. So 
-        # `unique!(MGE.final_demands[PW[r]])` turns PW[r]'s list from `[RA[r], RA[r]]` back into `[RA[r]]`, i.e., RA[r] is counted once.
-        # `final_demands` is an MPSGE internal field rather than part of its documented interface. A future MPSGE version could 
-        # rename it or fix the duplication itself. If an update ever breaks that line, check whether the duplication is still there.
-        # Source: Grok xAI.	
+        # `unique!(MGE.final_demands[PW[r]])` turns PW[r]'s list from `[RA[r], RA[r]]` back into `[RA[r]]`, i.e., 
+        # RA[r] is counted once. `final_demands` is an MPSGE internal field rather than part of its documented interface. 
+        # A future MPSGE version could rename it or fix the duplication itself. If an update ever breaks that line, 
+        # check whether the duplication is still there. Source: Grok xAI.	
 
         unique!(MGE.final_demands[PW[r]])
     end
 
+    #=
     for i in set_b, r in REGIONS
         set_start_value(EB[i, r], 1e-10)
         set_lower_bound(EB[i, r], 1e-10)
         set_start_value(PBF[i, r], 1e-10)
         set_lower_bound(PBF[i, r], 1e-10)
     end
+    =#
 
     return MGE
 
