@@ -19,13 +19,13 @@ B = (; (Symbol(k) => v for (k, v) in x)...)
 MGE = Build(B, -1)
 solve!(MGE, cumulative_iteration_limit = 0)
 
-df = generate_report(MGE)
-df_filtered = df[(df.margin .> 1e-5) .| (df.margin .< -1e-5), :]
+#df = generate_report(MGE)
+#df_filtered = df[(df.margin .> 1e-5) .| (df.margin .< -1e-5), :]
 
 if length(ARGS) == 0
-    filename = "refcalib.jl"
+    #filename = "refcalib.jl"
     #filename = "ref.jl"
-    #filename = "cpqs.jl"
+    filename = "cpq.jl"
 else
     filename = ARGS[1]
 end

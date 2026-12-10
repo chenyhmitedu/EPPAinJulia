@@ -106,6 +106,8 @@ function Recursive(B::NamedTuple, setting::Int64)
         merge!(kw, Dict{Symbol,Any}(
             :cumulative_iteration_limit => iters, :minor_iteration_limit => 100_000, :major_iteration_limit => 400,
             :convergence_tolerance => tol, :proximal_perturbation => prox, :restart_limit => restarts,
+            :crash_method => "none",                   # [Grok fix] skip PATH's crash phase: with Backstop() on, the crash step stalls (e.g. refcalib 2085)
+                                                        # and PATH then burns the iteration limit; starting Newton steps from the warm start solves directly
             :output => "yes", :output_major_iterations => "yes", :output_major_iterations_frequency => 1,
             :output_minor_iterations => "yes", :output_minor_iterations_frequency => 500,
             :output_crash_iterations => "yes", :output_restart_log => "yes", :output_final_summary => "yes"))
