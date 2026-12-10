@@ -9,7 +9,6 @@ const AGRI      = [:crop, :live, :fors]
 const ENOE      = [:coal, :oil, :gas, :roil]
 const ENRE      = [:coal, :oil, :gas]
 const ENERGY    = [:coal, :oil, :gas, :roil, :elec]
-const FF        = [:oil, :gas, :coal]
 const TECH      = [:cele, :gele, :oele, :hele, :nele, :rele, :sele, :wele, :tele]
 const TECH_F    = [:cele, :gele, :oele]
 const TECH_NHR  = [:nele, :hele, :rele]
@@ -386,7 +385,7 @@ function Uno_data(data::Dict)
 
     ffff0 = Dict(
         (r, i) => begin
-            val = if (i in FF)
+            val = if (i in ENRE)
                 ffact[i, r]
             else
                 0.0
@@ -397,7 +396,7 @@ function Uno_data(data::Dict)
 
     ffnf0 = Dict(
         (r, i) => begin
-            val = if (i in FF)
+            val = if (i in ENRE)
                 0.0 
             else
                 ffact[i, r]
@@ -756,8 +755,13 @@ function Uno_data(data::Dict)
         for i in BTECH, r in REGIONS
     )
 
-    bint = Dict(
-        (i, r) => data["lcoe"][:cost_tnd, i]
+    bintl = Dict(
+        (i, r) => data["lcoe"][:cost_tnd, i] * (1/3)
+        for i in BTECH, r in REGIONS
+    )
+
+    bintk = Dict(
+        (i, r) => data["lcoe"][:cost_tnd, i] * (2/3)
         for i in BTECH, r in REGIONS
     )
 
@@ -839,7 +843,7 @@ function Uno_data(data::Dict)
     )
 
     bmkup = Dict(
-        (i, r) => (binl[i, r] + bink[i, r] + binf[i, r] * (1 + bintif[i, r]) + bint[i, r])
+        (i, r) => (binl[i, r] + bink[i, r] + binf[i, r] * (1 + bintif[i, r]) + bintl[i, r] + bintk[i, r])
                   / (bout[i, r] * (1-data["lcoe"][:output_taxrate, i]*data["lcoe"][r, :elec_taxr_scalar]))
         for i in BTECH, r in REGIONS
     )
@@ -944,7 +948,8 @@ function Uno_data(data::Dict)
     datac["binl"]        = binl
     datac["bink"]        = bink
     datac["binf"]        = binf
-    datac["bint"]        = bint
+    datac["bintl"]       = bintl
+    datac["bintk"]       = bintk
     datac["bintif"]      = bintif
     datac["eta0"]        = eta0
     datac["pfuel"]       = pfuel

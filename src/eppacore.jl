@@ -59,7 +59,7 @@ function EPPACore(MGE, B, simu::Integer = 0)
     @sectors(MGE, begin         
         D[i=SECTORS, r=REGIONS],                                                    (description = "Activity level for domestic production")
         DE[i=TECH ∪ [:elec], r=REGIONS],                                            (description = "Activity level for power subsector and some aggregation")
-        AC[e=ENERGY, g=AC_SECTORS, r=REGIONS],                                   (description = "Activity level for combusted energy transformation by user group")
+        AC[e=ENERGY, g=AC_SECTORS, r=REGIONS],                                      (description = "Activity level for combusted energy transformation by user group")
         GOVT[r=REGIONS],                                                            (description = "Activity level for aggregated government consumption")                                      
         INV[r=REGIONS],                                                             (description = "Activity level for investment")                                      
         YT,                                                                         (description = "Activity level for international transport")                              

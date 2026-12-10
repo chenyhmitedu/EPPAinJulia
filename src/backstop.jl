@@ -5,6 +5,7 @@ function Backstop(MGE, B)
     PL      = MGE[:PL]
     PK      = MGE[:PK]
     PAC     = MGE[:PAC]
+    PA      = MGE[:PA]
     PW      = MGE[:PW]
     PF      = MGE[:PF]
     PF_     = MGE[:PF_]
@@ -22,30 +23,41 @@ function Backstop(MGE, B)
     fn0     = MGE[:fn0]
     bop     = MGE[:bop]
     grg     = MGE[:grg]
+    CT      = MGE[:CT]
 
-    set_b = [:colcap30]
+    BKS       = [:colcap30]
+    BKSEN     = [:coal, :gas]
 
     @parameters(MGE, begin
-        bres[i=set_b, r=REGIONS], 0.01,                     (description = "Backstop resource supply")
+        bres[i=BKS, r=REGIONS], 0.01,                     (description = "Backstop resource supply")
 
     end)
 
     @sectors(MGE, begin    
-        EB[i=set_b, r=REGIONS],                              (description = "Backstop power output")
-   end)
+        EB[i=BKS, r=REGIONS],                             (description = "Backstop power output")
+        ACB[e=BKSEN, g=BKS, r=REGIONS],                   (description = "Activity level for combusted energy used by backstop technologies")
+    end)
 
     @commodities(MGE, begin
-        PBF[i=set_b, r=REGIONS],                            (description = "Resource factor price")
+        PBF[i=BKS, r=REGIONS],                            (description = "Resource factor price")
     end)
    
-    for i ∈ set_b
-        @production(MGE, EB[i, r=REGIONS], [t = 0, s = 0.1, s1 => s = 1], begin
+    for i ∈ BKS
+        @production(MGE, EB[i, r=REGIONS], [t = 0, s = 0.3, s1 => s = 0.0, s2 => s1 = 0.5, s3 => s1 = 0.0, s4 => s3 = 0.5, s5 => s3 = 0.0], begin
             @output(PD[:elec, r],B.bout[i, r], t, taxes = [Tax(RA[r], B.td[r, :elec])])
-            @input(PL[r], B.binl[i, r] , s1)    
-            @input(PK[r], B.bink[i, r] , s1)    
-            @input(PK[r], B.bint[i, r] , s1)    
-            @input(PAC[:coal, r], B.binf[i, r] , s1, taxes = [Tax(RA[r], B.bintif[i, r])])    
+            @input(PL[r], B.binl[i, r] , s4)    
+            @input(PK[r], B.bink[i, r] , s4)    
+            @input(PL[r], B.bintl[i, r] , s2)    
+            @input(PK[r], B.bintk[i, r] , s2)    
+            @input(PAC[:coal, r], B.binf[i, r] , s5, taxes = [Tax(RA[r], B.bintif[i, r])])    
             @input(PBF[i, r], 0.005, s)  
+        end)
+    end
+
+    for e in BKSEN, g in BKS, r in REGIONS
+        @production(MGE, ACB[e, g, r], [t=0, s=0], begin
+            @output(PAC[e, r],     B.binf[g, r],       t)
+            @input(PA[e, r],       B.binf[g, r],       s, taxes=[Tax(RA[r], CT[e, :industry, r])])
         end)
     end
 
@@ -82,7 +94,7 @@ function Backstop(MGE, B)
     end
 
     #=
-    for i in set_b, r in REGIONS
+    for i in BKS, r in REGIONS
         set_start_value(EB[i, r], 1e-10)
         set_lower_bound(EB[i, r], 1e-10)
         set_start_value(PBF[i, r], 1e-10)
