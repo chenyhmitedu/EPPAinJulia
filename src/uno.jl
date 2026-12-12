@@ -15,7 +15,7 @@ const TECH_NHR  = [:nele, :hele, :rele]
 const TECH_N    = [:sele, :wele]
 const TECH_D    = [:cele, :gele, :oele, :hele, :nele, :rele]
 const EJUSE_SECTORS = [filter(!=(:elec), SECTORS)..., TECH..., :households, :htrn]
-const AC_SECTORS    = [:industry, :htrn, :households]
+const AC_SECTORS    = SECTORS ∪ [:htrn, :households]
 const SCO2_ENERGY   = [:coal, :gas, :roil]
 const FB        = SCO2_ENERGY ∪ [:bio]
 const SCO2_SECTORS  = [filter(!=(:elec), SECTORS)..., TECH..., :households, :htrn]
@@ -27,10 +27,7 @@ const PRIMARY   = [:lab, :cap, :lnd, :res]
 const BTECH     = [:colcap30, :colcap95, :ngcc, :ngcap, :bioelec, :bioccs, :advnucl, :solarstore, :wind, :solar, :windbio, :windgas]
 const BENGR     = [:output_pretax, :output_aftertax, :output_taxrate, :cost_labor, :cost_capital, :cost_fuel, :cost_tnd, :markup, :eta]
 
-# Same user groups as the 20261107 carbon pass-through: one activity for
-# industry (sectors and power technologies), one for household transport, and
-# one for other household energy.
-ac_group(g) = g == :households ? :households : g == :htrn ? :htrn : :industry
+ac_group(g) = g in TECH ? :elec : g
 
 const HTRNS     = 0.3753
 const PROPFRAC  = 0.2
@@ -570,7 +567,8 @@ function Uno_data(data::Dict)
         end
         pac0[e, :households, r] = e == :roil ? ence1[e, r] * cr[:roil, :final, r] : ence1[e, r]
         pac0[e, :htrn, r] = e == :roil ? tfo[r] * cr[:roil, :final, r] : 0.0
-        pac0[e, :industry, r] = sum(get(pac0, (e, u, r), 0.0) for u in EJUSE_SECTORS if ac_group(u) == :industry)
+        # [Grok] Each non-elec sector g already has pac0[e, g, r] above; the :elec group is the sum over the power technologies.
+        pac0[e, :elec, r] = sum(get(pac0, (e, u, r), 0.0) for u in EJUSE_SECTORS if ac_group(u) == :elec)    # [Grok]
     end
 
     pwdem0 = Dict(

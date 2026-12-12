@@ -34,7 +34,7 @@ function EPPACore(MGE, B, simu::Integer = 0)
     @commodities(MGE, begin         
         PD[i=SECTORS, r=REGIONS],                                                   (description = "Price index for domestic output")
         PA[i=SECTORS, r=REGIONS],                                                   (description = "Price index for Armington good")
-        PAC[e=ENERGY, r=REGIONS],                                                   (description = "Price index for combusted energy input")
+        PAC[e=ENERGY, g=AC_SECTORS, r=REGIONS],                                     (description = "Price index for combusted energy input by user group")    #  one PAC market per AC group
         PHOM[r=REGIONS],                                                            (description = "Domestic price index for homogenous good")
         PM[i=SECTORS, r=REGIONS],                                                   (description = "Imported good price index")
         PDB[i=[:food, :eint], r=REGIONS],                                           (description = "Price index for existing biofuels (regional)")             
@@ -89,22 +89,25 @@ function EPPACore(MGE, B, simu::Integer = 0)
         RA[r=REGIONS],                                                              (description = "Representative agent")
     end)            
 
-        for r in REGIONS, g in AC_SECTORS
-            @production(MGE, AC[:oil, g, r], [t=0, s=0], begin
-                @output(PAC[:oil, r],      B.pac0[:oil, g, r],    t)
-                @input(PHOM[r],            B.pac0[:oil, g, r],    s)
+    for r in REGIONS, g in AC_SECTORS
+        @production(MGE, AC[:oil, g, r], [t=0, s=0], begin
+            @output(PAC[:oil, g, r],   B.pac0[:oil, g, r],    t)
+            @input(PHOM[r],            B.pac0[:oil, g, r],    s)
+        end)
+
+        @production(MGE, AC[:elec, g, r], [t=0, s=0], begin
+            @output(PAC[:elec, g, r],  B.pac0[:elec, g, r],   t)     
+            @input(PA[:elec, r],       B.pac0[:elec, g, r],   s)
+        end)
+
+        for e in SCO2_ENERGY
+            B.pac0[e, g, r] > 0 || continue     
+            @production(MGE, AC[e, g, r], [t=0, s=0], begin
+                @output(PAC[e, g, r],  B.pac0[e, g, r],       t)     
+                @input(PA[e, r],       B.pac0[e, g, r],       s, taxes=[Tax(RA[r], CT[e, g, r])])
             end)
-            @production(MGE, AC[:elec, g, r], [t=0, s=0], begin
-                @output(PAC[:elec, r],     B.pac0[:elec, g, r],   t)
-                @input(PA[:elec, r],       B.pac0[:elec, g, r],   s)
-            end)
-            for e in SCO2_ENERGY
-                @production(MGE, AC[e, g, r], [t=0, s=0], begin
-                    @output(PAC[e, r],     B.pac0[e, g, r],       t)
-                    @input(PA[e, r],       B.pac0[e, g, r],       s, taxes=[Tax(RA[r], CT[e, g, r])])
-                end)
-            end
         end
+    end
 
     for i in NOT_AENOE, r in REGIONS
         B.xp[(r, i)] > 0 || continue
@@ -116,11 +119,11 @@ function EPPACore(MGE, B, simu::Integer = 0)
             @input(PL[r],              B.labd0[(r, i)],                   va,   taxes=[Tax(RA[r], tf[:lab, i, r])],   reference_price=1 + B.tf[(:lab, i, r)])
             @input(PK[r],              B.kapd0[(r, i)],                   va,   taxes=[Tax(RA[r], tf[:cap, i, r])],   reference_price=1 + B.tf[(:cap, i, r)])
             @input(PF[i, r],           B.ffact[(i, r)],                   b)
-            @input(PAC[:gas, r],      aeei[i, r] * B.xa0[(r, :gas, i)],  gas,  taxes=[Tax(RA[r], ti[:gas, i, r])],   reference_price=1 + B.ti[(:gas, i, r)])
-            @input(PAC[:coal, r],     aeei[i, r] * B.xa0[(r, :coal, i)], coal, taxes=[Tax(RA[r], ti[:coal, i, r])],  reference_price=1 + B.ti[(:coal, i, r)])
-            @input(PAC[:roil, r],     aeei[i, r] * B.xaroilc[(r, i)],    roil, taxes=[Tax(RA[r], ti[:roil, i, r])], reference_price=1 + B.ti[(:roil, i, r)])
-            @input(PAC[:oil, r],      aeei[i, r] * B.xa0[(r, :oil, i)],  oil,  taxes=[Tax(RA[r], ti[:oil, i, r])],   reference_price=1 + B.ti[(:oil, i, r)])
-            @input(PAC[:elec, r],     aeei[i, r] * B.xa0[(r, :elec, i)], en,   taxes=[Tax(RA[r], ti[:elec, i, r])],  reference_price=1 + B.ti[(:elec, i, r)])
+            @input(PAC[:gas, i, r],      aeei[i, r] * B.xa0[(r, :gas, i)],  gas,  taxes=[Tax(RA[r], ti[:gas, i, r])],   reference_price=1 + B.ti[(:gas, i, r)])    # 
+            @input(PAC[:coal, i, r],     aeei[i, r] * B.xa0[(r, :coal, i)], coal, taxes=[Tax(RA[r], ti[:coal, i, r])],  reference_price=1 + B.ti[(:coal, i, r)])    # 
+            @input(PAC[:roil, i, r],     aeei[i, r] * B.xaroilc[(r, i)],    roil, taxes=[Tax(RA[r], ti[:roil, i, r])], reference_price=1 + B.ti[(:roil, i, r)])    # 
+            @input(PAC[:oil, i, r],      aeei[i, r] * B.xa0[(r, :oil, i)],  oil,  taxes=[Tax(RA[r], ti[:oil, i, r])],   reference_price=1 + B.ti[(:oil, i, r)])    # 
+            @input(PAC[:elec, i, r],     aeei[i, r] * B.xa0[(r, :elec, i)], en,   taxes=[Tax(RA[r], ti[:elec, i, r])],  reference_price=1 + B.ti[(:elec, i, r)])    # 
         end)
     end
 
@@ -134,11 +137,11 @@ function EPPACore(MGE, B, simu::Integer = 0)
             @input(PL[r],              B.labd0[(r, i)],                   va,   taxes=[Tax(RA[r], tf[:lab, i, r])],   reference_price=1 + B.tf[(:lab, i, r)])
             @input(PK[r],              B.kapd0[(r, i)],                   va,   taxes=[Tax(RA[r], tf[:cap, i, r])],   reference_price=1 + B.tf[(:cap, i, r)])
             @input(PF[i, r],           B.ffact[(i, r)],                   b)
-            @input(PAC[:gas, r],      aeei[i, r] * B.xa0[(r, :gas, i)],  gas,  taxes=[Tax(RA[r], ti[:gas, i, r])],   reference_price=1 + B.ti[(:gas, i, r)])
-            @input(PAC[:coal, r],     aeei[i, r] * B.xa0[(r, :coal, i)], coal, taxes=[Tax(RA[r], ti[:coal, i, r])],  reference_price=1 + B.ti[(:coal, i, r)])
-            @input(PAC[:roil, r],     aeei[i, r] * B.xaroilc[(r, i)],    roil, taxes=[Tax(RA[r], ti[:roil, i, r])], reference_price=1 + B.ti[(:roil, i, r)])
-            @input(PAC[:oil, r],      aeei[i, r] * B.xa0[(r, :oil, i)],  oil,  taxes=[Tax(RA[r], ti[:oil, i, r])],   reference_price=1 + B.ti[(:oil, i, r)])
-            @input(PAC[:elec, r],     aeei[i, r] * B.xa0[(r, :elec, i)], en,   taxes=[Tax(RA[r], ti[:elec, i, r])],  reference_price=1 + B.ti[(:elec, i, r)])
+            @input(PAC[:gas, i, r],      aeei[i, r] * B.xa0[(r, :gas, i)],  gas,  taxes=[Tax(RA[r], ti[:gas, i, r])],   reference_price=1 + B.ti[(:gas, i, r)])    # 
+            @input(PAC[:coal, i, r],     aeei[i, r] * B.xa0[(r, :coal, i)], coal, taxes=[Tax(RA[r], ti[:coal, i, r])],  reference_price=1 + B.ti[(:coal, i, r)])    # 
+            @input(PAC[:roil, i, r],     aeei[i, r] * B.xaroilc[(r, i)],    roil, taxes=[Tax(RA[r], ti[:roil, i, r])], reference_price=1 + B.ti[(:roil, i, r)])    # 
+            @input(PAC[:oil, i, r],      aeei[i, r] * B.xa0[(r, :oil, i)],  oil,  taxes=[Tax(RA[r], ti[:oil, i, r])],   reference_price=1 + B.ti[(:oil, i, r)])    # 
+            @input(PAC[:elec, i, r],     aeei[i, r] * B.xa0[(r, :elec, i)], en,   taxes=[Tax(RA[r], ti[:elec, i, r])],  reference_price=1 + B.ti[(:elec, i, r)])    # 
         end)
     end
 
@@ -151,11 +154,11 @@ function EPPACore(MGE, B, simu::Integer = 0)
             @input(PL[r],              B.labd0[(r, i)],                   va,   taxes=[Tax(RA[r], tf[:lab, i, r])],   reference_price=1 + B.tf[(:lab, i, r)])
             @input(PK[r],              B.kapd0[(r, i)],                   va,   taxes=[Tax(RA[r], tf[:cap, i, r])],   reference_price=1 + B.tf[(:cap, i, r)])
             @input(PF[i, r],           B.ffact[(i, r)],                   fx)
-            @input(PAC[:gas, r],      aeei[i, r] * B.xa0[(r, :gas, i)],  gas,  taxes=[Tax(RA[r], ti[:gas, i, r])],   reference_price=1 + B.ti[(:gas, i, r)])
-            @input(PAC[:coal, r],     aeei[i, r] * B.xa0[(r, :coal, i)], coal, taxes=[Tax(RA[r], ti[:coal, i, r])],  reference_price=1 + B.ti[(:coal, i, r)])
-            @input(PAC[:roil, r],     aeei[i, r] * B.xaroilc[(r, i)],    roil, taxes=[Tax(RA[r], ti[:roil, i, r])], reference_price=1 + B.ti[(:roil, i, r)])
-            @input(PAC[:oil, r],      aeei[i, r] * B.xa0[(r, :oil, i)],  oil,  taxes=[Tax(RA[r], ti[:oil, i, r])],   reference_price=1 + B.ti[(:oil, i, r)])
-            @input(PAC[:elec, r],     aeei[i, r] * B.xa0[(r, :elec, i)], en,   taxes=[Tax(RA[r], ti[:elec, i, r])],  reference_price=1 + B.ti[(:elec, i, r)])
+            @input(PAC[:gas, i, r],      aeei[i, r] * B.xa0[(r, :gas, i)],  gas,  taxes=[Tax(RA[r], ti[:gas, i, r])],   reference_price=1 + B.ti[(:gas, i, r)])    # 
+            @input(PAC[:coal, i, r],     aeei[i, r] * B.xa0[(r, :coal, i)], coal, taxes=[Tax(RA[r], ti[:coal, i, r])],  reference_price=1 + B.ti[(:coal, i, r)])    # 
+            @input(PAC[:roil, i, r],     aeei[i, r] * B.xaroilc[(r, i)],    roil, taxes=[Tax(RA[r], ti[:roil, i, r])], reference_price=1 + B.ti[(:roil, i, r)])    # 
+            @input(PAC[:oil, i, r],      aeei[i, r] * B.xa0[(r, :oil, i)],  oil,  taxes=[Tax(RA[r], ti[:oil, i, r])],   reference_price=1 + B.ti[(:oil, i, r)])    # 
+            @input(PAC[:elec, i, r],     aeei[i, r] * B.xa0[(r, :elec, i)], en,   taxes=[Tax(RA[r], ti[:elec, i, r])],  reference_price=1 + B.ti[(:elec, i, r)])    # 
         end)
     end
 
@@ -169,11 +172,11 @@ function EPPACore(MGE, B, simu::Integer = 0)
             @input(PL[r],              B.labd0[(r, i)],                   va,   taxes=[Tax(RA[r], tf[:lab, i, r])],   reference_price=1 + B.tf[(:lab, i, r)])
             @input(PK[r],              B.kapd0[(r, i)],                   va,   taxes=[Tax(RA[r], tf[:cap, i, r])],   reference_price=1 + B.tf[(:cap, i, r)])
             @input(PF[i, r],           B.ffact[(i, r)],                   b)
-            @input(PAC[:gas, r],      aeei[i, r] * B.xa0[(r, :gas, i)],  gas,  taxes=[Tax(RA[r], ti[:gas, i, r])],   reference_price=1 + B.ti[(:gas, i, r)])
-            @input(PAC[:coal, r],     aeei[i, r] * B.xa0[(r, :coal, i)], coal, taxes=[Tax(RA[r], ti[:coal, i, r])],  reference_price=1 + B.ti[(:coal, i, r)])
-            @input(PAC[:roil, r],     aeei[i, r] * B.xaroilc[(r, i)],    roil, taxes=[Tax(RA[r], ti[:roil, i, r])], reference_price=1 + B.ti[(:roil, i, r)])
-            @input(PAC[:oil, r],      aeei[i, r] * B.xa0[(r, :oil, i)],  oil,  taxes=[Tax(RA[r], ti[:oil, i, r])],   reference_price=1 + B.ti[(:oil, i, r)])
-            @input(PAC[:elec, r],     aeei[i, r] * B.xa0[(r, :elec, i)], en,   taxes=[Tax(RA[r], ti[:elec, i, r])],  reference_price=1 + B.ti[(:elec, i, r)])
+            @input(PAC[:gas, i, r],      aeei[i, r] * B.xa0[(r, :gas, i)],  gas,  taxes=[Tax(RA[r], ti[:gas, i, r])],   reference_price=1 + B.ti[(:gas, i, r)])    # 
+            @input(PAC[:coal, i, r],     aeei[i, r] * B.xa0[(r, :coal, i)], coal, taxes=[Tax(RA[r], ti[:coal, i, r])],  reference_price=1 + B.ti[(:coal, i, r)])    # 
+            @input(PAC[:roil, i, r],     aeei[i, r] * B.xaroilc[(r, i)],    roil, taxes=[Tax(RA[r], ti[:roil, i, r])], reference_price=1 + B.ti[(:roil, i, r)])    # 
+            @input(PAC[:oil, i, r],      aeei[i, r] * B.xa0[(r, :oil, i)],  oil,  taxes=[Tax(RA[r], ti[:oil, i, r])],   reference_price=1 + B.ti[(:oil, i, r)])    # 
+            @input(PAC[:elec, i, r],     aeei[i, r] * B.xa0[(r, :elec, i)], en,   taxes=[Tax(RA[r], ti[:elec, i, r])],  reference_price=1 + B.ti[(:elec, i, r)])    # 
         end)
     end
 
@@ -197,11 +200,11 @@ function EPPACore(MGE, B, simu::Integer = 0)
         @production(MGE, DE[i_, r], [t=0, s=0, bc=>s=0.6, ac=>bc=0, eec=>ac=B.selas[(:elec, :e_kl, r)], curb=>eec=0, vac=>eec=B.selas[(:elec, :l_k, r)]], begin
             @output(PDE[i_, r],        B.xp_[(i_, r)],                                           t,    taxes=[Tax(RA[r], tde[i_, r])])
             [@input(PA[j, r],          B.elecin[(i_, j, r)],                                     ac,   taxes=[Tax(RA[r], elecint[i_, j, r])],    reference_price=1 + B.elecint[(i_, j, r)]) for j in NE]...
-            @input(PAC[:gas, r],       aeei[:elec, r] * B.elecin[(i_, :gas, r)],                curb, taxes=[Tax(RA[r], elecint[i_, :gas, r])],  reference_price=1 + B.elecint[(i_, :gas, r)])
-            @input(PAC[:coal, r],      aeei[:elec, r] * B.elecin[(i_, :coal, r)],               curb, taxes=[Tax(RA[r], elecint[i_, :coal, r])], reference_price=1 + B.elecint[(i_, :coal, r)])
-            @input(PAC[:roil, r],      aeei[:elec, r] * B.elecin[(i_, :roil, r)] * B.cr[:roil, :elec, r],       curb, taxes=[Tax(RA[r], elecint[i_, :roil, r])], reference_price=1 + B.elecint[(i_, :roil, r)])
-            @input(PAC[:oil, r],       aeei[:elec, r] * B.elecin[(i_, :oil, r)],                curb, taxes=[Tax(RA[r], elecint[i_, :oil, r])],  reference_price=1 + B.elecint[(i_, :oil, r)])
-            @input(PAC[:elec, r],      aeei[:elec, r] * B.elecin[(i_, :elec, r)],               curb, taxes=[Tax(RA[r], elecint[i_, :elec, r])], reference_price=1 + B.elecint[(i_, :elec, r)])
+            @input(PAC[:gas, :elec, r],       aeei[:elec, r] * B.elecin[(i_, :gas, r)],                curb, taxes=[Tax(RA[r], elecint[i_, :gas, r])],  reference_price=1 + B.elecint[(i_, :gas, r)])    # 
+            @input(PAC[:coal, :elec, r],      aeei[:elec, r] * B.elecin[(i_, :coal, r)],               curb, taxes=[Tax(RA[r], elecint[i_, :coal, r])], reference_price=1 + B.elecint[(i_, :coal, r)])    # 
+            @input(PAC[:roil, :elec, r],      aeei[:elec, r] * B.elecin[(i_, :roil, r)] * B.cr[:roil, :elec, r],       curb, taxes=[Tax(RA[r], elecint[i_, :roil, r])], reference_price=1 + B.elecint[(i_, :roil, r)])    # 
+            @input(PAC[:oil, :elec, r],       aeei[:elec, r] * B.elecin[(i_, :oil, r)],                curb, taxes=[Tax(RA[r], elecint[i_, :oil, r])],  reference_price=1 + B.elecint[(i_, :oil, r)])    # 
+            @input(PAC[:elec, :elec, r],      aeei[:elec, r] * B.elecin[(i_, :elec, r)],               curb, taxes=[Tax(RA[r], elecint[i_, :elec, r])], reference_price=1 + B.elecint[(i_, :elec, r)])    # 
             @input(PA[:roil, r],       aeei[:elec, r] * B.elecin[(i_, :roil, r)] * (1 - B.cr[:roil, :elec, r]), ac,   taxes=[Tax(RA[r], elecint[i_, :roil, r])], reference_price=1 + B.elecint[(i_, :roil, r)])
             @input(PL[r],              B.elecin[(i_, :lab, r)],                                  vac,  taxes=[Tax(RA[r], elecint[i_, :lab, r])],  reference_price=1 + B.elecint[(i_, :lab, r)])
             @input(PK[r],              B.elecin[(i_, :cap, r)],                                  vac,  taxes=[Tax(RA[r], elecint[i_, :cap, r])],  reference_price=1 + B.elecint[(i_, :cap, r)])
@@ -214,11 +217,11 @@ function EPPACore(MGE, B, simu::Integer = 0)
         @production(MGE, DE[i_, r], [t=0, s=0, bc=>s=B.nhrsigma[(i_, r)], ac=>bc=0, eec=>ac=B.selas[(:elec, :e_kl, r)], curb=>eec=0, vac=>eec=B.selas[(:elec, :l_k, r)]], begin
             @output(PDE[:dispgen, r],  B.xp_[(i_, r)],                                           t,    taxes=[Tax(RA[r], tde[i_, r])])
             [@input(PA[j, r],          B.elecin[(i_, j, r)],                                     ac,   taxes=[Tax(RA[r], elecint[i_, j, r])],    reference_price=1 + B.elecint[(i_, j, r)]) for j in NE]...
-            @input(PAC[:gas, r],       aeei[:elec, r] * B.elecin[(i_, :gas, r)],                curb, taxes=[Tax(RA[r], elecint[i_, :gas, r])],  reference_price=1 + B.elecint[(i_, :gas, r)])
-            @input(PAC[:coal, r],      aeei[:elec, r] * B.elecin[(i_, :coal, r)],               curb, taxes=[Tax(RA[r], elecint[i_, :coal, r])], reference_price=1 + B.elecint[(i_, :coal, r)])
-            @input(PAC[:roil, r],      aeei[:elec, r] * B.elecin[(i_, :roil, r)] * B.cr[:roil, :elec, r],       curb, taxes=[Tax(RA[r], elecint[i_, :roil, r])], reference_price=1 + B.elecint[(i_, :roil, r)])
-            @input(PAC[:oil, r],       aeei[:elec, r] * B.elecin[(i_, :oil, r)],                curb, taxes=[Tax(RA[r], elecint[i_, :oil, r])],  reference_price=1 + B.elecint[(i_, :oil, r)])
-            @input(PAC[:elec, r],      aeei[:elec, r] * B.elecin[(i_, :elec, r)],               curb, taxes=[Tax(RA[r], elecint[i_, :elec, r])], reference_price=1 + B.elecint[(i_, :elec, r)])
+            @input(PAC[:gas, :elec, r],       aeei[:elec, r] * B.elecin[(i_, :gas, r)],                curb, taxes=[Tax(RA[r], elecint[i_, :gas, r])],  reference_price=1 + B.elecint[(i_, :gas, r)])    # 
+            @input(PAC[:coal, :elec, r],      aeei[:elec, r] * B.elecin[(i_, :coal, r)],               curb, taxes=[Tax(RA[r], elecint[i_, :coal, r])], reference_price=1 + B.elecint[(i_, :coal, r)])    # 
+            @input(PAC[:roil, :elec, r],      aeei[:elec, r] * B.elecin[(i_, :roil, r)] * B.cr[:roil, :elec, r],       curb, taxes=[Tax(RA[r], elecint[i_, :roil, r])], reference_price=1 + B.elecint[(i_, :roil, r)])    # 
+            @input(PAC[:oil, :elec, r],       aeei[:elec, r] * B.elecin[(i_, :oil, r)],                curb, taxes=[Tax(RA[r], elecint[i_, :oil, r])],  reference_price=1 + B.elecint[(i_, :oil, r)])    # 
+            @input(PAC[:elec, :elec, r],      aeei[:elec, r] * B.elecin[(i_, :elec, r)],               curb, taxes=[Tax(RA[r], elecint[i_, :elec, r])], reference_price=1 + B.elecint[(i_, :elec, r)])    # 
             @input(PA[:roil, r],       aeei[:elec, r] * B.elecin[(i_, :roil, r)] * (1 - B.cr[:roil, :elec, r]), ac,   taxes=[Tax(RA[r], elecint[i_, :roil, r])], reference_price=1 + B.elecint[(i_, :roil, r)])
             @input(PL[r],              B.elecin[(i_, :lab, r)],                                  vac,  taxes=[Tax(RA[r], elecint[i_, :lab, r])],  reference_price=1 + B.elecint[(i_, :lab, r)])
             @input(PK[r],              B.elecin[(i_, :cap, r)],                                  vac,  taxes=[Tax(RA[r], elecint[i_, :cap, r])],  reference_price=1 + B.elecint[(i_, :cap, r)])
@@ -231,11 +234,11 @@ function EPPACore(MGE, B, simu::Integer = 0)
         @production(MGE, DE[i_, r], [t=0, s=0, s001=>s=B.wst[(i_, r)], ac=>s001=0, eec=>ac=B.selas[(:elec, :e_kl, r)], curb=>eec=0, vac=>eec=B.selas[(:elec, :l_k, r)]], begin
             @output(PDE[i_, r],        B.xp_[(i_, r)],                                           t,    taxes=[Tax(RA[r], tde[i_, r])])
             [@input(PA[j, r],          B.elecin[(i_, j, r)],                                     ac,   taxes=[Tax(RA[r], elecint[i_, j, r])],    reference_price=1 + B.elecint[(i_, j, r)]) for j in NE]...
-            @input(PAC[:gas, r],       aeei[:elec, r] * B.elecin[(i_, :gas, r)],                curb, taxes=[Tax(RA[r], elecint[i_, :gas, r])],  reference_price=1 + B.elecint[(i_, :gas, r)])
-            @input(PAC[:coal, r],      aeei[:elec, r] * B.elecin[(i_, :coal, r)],               curb, taxes=[Tax(RA[r], elecint[i_, :coal, r])], reference_price=1 + B.elecint[(i_, :coal, r)])
-            @input(PAC[:roil, r],      aeei[:elec, r] * B.elecin[(i_, :roil, r)] * B.cr[:roil, :elec, r],       curb, taxes=[Tax(RA[r], elecint[i_, :roil, r])], reference_price=1 + B.elecint[(i_, :roil, r)])
-            @input(PAC[:oil, r],       aeei[:elec, r] * B.elecin[(i_, :oil, r)],                curb, taxes=[Tax(RA[r], elecint[i_, :oil, r])],  reference_price=1 + B.elecint[(i_, :oil, r)])
-            @input(PAC[:elec, r],      aeei[:elec, r] * B.elecin[(i_, :elec, r)],               curb, taxes=[Tax(RA[r], elecint[i_, :elec, r])], reference_price=1 + B.elecint[(i_, :elec, r)])
+            @input(PAC[:gas, :elec, r],       aeei[:elec, r] * B.elecin[(i_, :gas, r)],                curb, taxes=[Tax(RA[r], elecint[i_, :gas, r])],  reference_price=1 + B.elecint[(i_, :gas, r)])    # 
+            @input(PAC[:coal, :elec, r],      aeei[:elec, r] * B.elecin[(i_, :coal, r)],               curb, taxes=[Tax(RA[r], elecint[i_, :coal, r])], reference_price=1 + B.elecint[(i_, :coal, r)])    # 
+            @input(PAC[:roil, :elec, r],      aeei[:elec, r] * B.elecin[(i_, :roil, r)] * B.cr[:roil, :elec, r],       curb, taxes=[Tax(RA[r], elecint[i_, :roil, r])], reference_price=1 + B.elecint[(i_, :roil, r)])    # 
+            @input(PAC[:oil, :elec, r],       aeei[:elec, r] * B.elecin[(i_, :oil, r)],                curb, taxes=[Tax(RA[r], elecint[i_, :oil, r])],  reference_price=1 + B.elecint[(i_, :oil, r)])    # 
+            @input(PAC[:elec, :elec, r],      aeei[:elec, r] * B.elecin[(i_, :elec, r)],               curb, taxes=[Tax(RA[r], elecint[i_, :elec, r])], reference_price=1 + B.elecint[(i_, :elec, r)])    # 
             @input(PA[:roil, r],       aeei[:elec, r] * B.elecin[(i_, :roil, r)] * (1 - B.cr[:roil, :elec, r]), ac,   taxes=[Tax(RA[r], elecint[i_, :roil, r])], reference_price=1 + B.elecint[(i_, :roil, r)])
             @input(PL[r],              B.elecin[(i_, :lab, r)],                                  vac,  taxes=[Tax(RA[r], elecint[i_, :lab, r])],  reference_price=1 + B.elecint[(i_, :lab, r)])
             @input(PK[r],              B.elecin[(i_, :cap, r)],                                  vac,  taxes=[Tax(RA[r], elecint[i_, :cap, r])],  reference_price=1 + B.elecint[(i_, :cap, r)])
@@ -247,11 +250,11 @@ function EPPACore(MGE, B, simu::Integer = 0)
         @production(MGE, DE[i_, r], [t=0, s=0, s001=>s=0.6, ac=>s001=0, eec=>ac=B.selas[(:elec, :e_kl, r)], curb=>eec=0, vac=>eec=B.selas[(:elec, :l_k, r)]], begin
             @output(PDE[:tnd, r],      B.xp_[(i_, r)],                                           t,    taxes=[Tax(RA[r], tde[i_, r])])
             [@input(PA[j, r],          B.elecin[(i_, j, r)],                                     ac,   taxes=[Tax(RA[r], elecint[i_, j, r])],    reference_price=1 + B.elecint[(i_, j, r)]) for j in NE]...
-            @input(PAC[:gas, r],       aeei[:elec, r] * B.elecin[(i_, :gas, r)],                curb, taxes=[Tax(RA[r], elecint[i_, :gas, r])],  reference_price=1 + B.elecint[(i_, :gas, r)])
-            @input(PAC[:coal, r],      aeei[:elec, r] * B.elecin[(i_, :coal, r)],               curb, taxes=[Tax(RA[r], elecint[i_, :coal, r])], reference_price=1 + B.elecint[(i_, :coal, r)])
-            @input(PAC[:roil, r],      aeei[:elec, r] * B.elecin[(i_, :roil, r)] * B.cr[:roil, :elec, r],       curb, taxes=[Tax(RA[r], elecint[i_, :roil, r])], reference_price=1 + B.elecint[(i_, :roil, r)])
-            @input(PAC[:oil, r],       aeei[:elec, r] * B.elecin[(i_, :oil, r)],                curb, taxes=[Tax(RA[r], elecint[i_, :oil, r])],  reference_price=1 + B.elecint[(i_, :oil, r)])
-            @input(PAC[:elec, r],      aeei[:elec, r] * B.elecin[(i_, :elec, r)],               curb, taxes=[Tax(RA[r], elecint[i_, :elec, r])], reference_price=1 + B.elecint[(i_, :elec, r)])
+            @input(PAC[:gas, :elec, r],       aeei[:elec, r] * B.elecin[(i_, :gas, r)],                curb, taxes=[Tax(RA[r], elecint[i_, :gas, r])],  reference_price=1 + B.elecint[(i_, :gas, r)])    # 
+            @input(PAC[:coal, :elec, r],      aeei[:elec, r] * B.elecin[(i_, :coal, r)],               curb, taxes=[Tax(RA[r], elecint[i_, :coal, r])], reference_price=1 + B.elecint[(i_, :coal, r)])    # 
+            @input(PAC[:roil, :elec, r],      aeei[:elec, r] * B.elecin[(i_, :roil, r)] * B.cr[:roil, :elec, r],       curb, taxes=[Tax(RA[r], elecint[i_, :roil, r])], reference_price=1 + B.elecint[(i_, :roil, r)])    # 
+            @input(PAC[:oil, :elec, r],       aeei[:elec, r] * B.elecin[(i_, :oil, r)],                curb, taxes=[Tax(RA[r], elecint[i_, :oil, r])],  reference_price=1 + B.elecint[(i_, :oil, r)])    # 
+            @input(PAC[:elec, :elec, r],      aeei[:elec, r] * B.elecin[(i_, :elec, r)],               curb, taxes=[Tax(RA[r], elecint[i_, :elec, r])], reference_price=1 + B.elecint[(i_, :elec, r)])    # 
             @input(PA[:roil, r],       aeei[:elec, r] * B.elecin[(i_, :roil, r)] * (1 - B.cr[:roil, :elec, r]), ac,   taxes=[Tax(RA[r], elecint[i_, :roil, r])], reference_price=1 + B.elecint[(i_, :roil, r)])
             @input(PL[r],              B.elecin[(i_, :lab, r)],                                  vac,  taxes=[Tax(RA[r], elecint[i_, :lab, r])],  reference_price=1 + B.elecint[(i_, :lab, r)])
             @input(PK[r],              B.elecin[(i_, :cap, r)],                                  vac,  taxes=[Tax(RA[r], elecint[i_, :cap, r])],  reference_price=1 + B.elecint[(i_, :cap, r)])
@@ -280,7 +283,7 @@ function EPPACore(MGE, B, simu::Integer = 0)
         foodp = r == :BRA ? :eint : :food
         @production(MGE, HNEW[r], [t=0, s=0.1, a=>s=(r == :USA || r == :EUR ? 0.75 : 1.0), c=>a=0, b=>s=1], begin
             @output(PTNN[r],           B.own[r] * HTRNS,                                t)
-            @input(PAC[:roil, r],      B.tfo[r] * HTRNS * B.cr[:roil, :final, r],       c,              taxes=[Tax(RA[r], tp[:roil, r])],                            reference_price=B.pc0[(:roil, r)])
+            @input(PAC[:roil, :htrn, r],      B.tfo[r] * HTRNS * B.cr[:roil, :final, r],       c,              taxes=[Tax(RA[r], tp[:roil, r])],                            reference_price=B.pc0[(:roil, r)])    # 
             @input(PA[:roil, r],       B.tfo[r] * HTRNS * (1 - B.cr[:roil, :final, r]), c,              taxes=[Tax(RA[r], tp[:roil, r])],                            reference_price=B.pc0[(:roil, r)])
             @input(PDB[foodp, r],      B.tbo[r] * HTRNS,                                c,              taxes=[Tax(RA[r], tp[:roil, r])],                            reference_price=B.pc0[(:roil, r)])
             @input(PA[:othr, r],       B.toi[r] * HTRNS * PROPFRAC,                     a,              taxes=[Tax(RA[r], tp[:othr, r])],                       reference_price=B.pc0[(:othr, r)])
@@ -289,7 +292,7 @@ function EPPACore(MGE, B, simu::Integer = 0)
         end)
         @production(MGE, HOLD[r], [t=0, s=0], begin
             @output(PTNV[r],           (1 - HTRNS) * B.own[r],                          t)
-            @input(PAC[:roil, r],      (1 - HTRNS) * B.tfo[r] * B.cr[:roil, :final, r], s,              taxes=[Tax(RA[r], tp[:roil, r])],                            reference_price=B.pc0[(:roil, r)])
+            @input(PAC[:roil, :htrn, r],      (1 - HTRNS) * B.tfo[r] * B.cr[:roil, :final, r], s,              taxes=[Tax(RA[r], tp[:roil, r])],                            reference_price=B.pc0[(:roil, r)])    # 
             @input(PA[:roil, r],       (1 - HTRNS) * B.tfo[r] * (1 - B.cr[:roil, :final, r]), s,        taxes=[Tax(RA[r], tp[:roil, r])],                            reference_price=B.pc0[(:roil, r)])
             @input(PDB[foodp, r],      (1 - HTRNS) * B.tbo[r],                          s,              taxes=[Tax(RA[r], tp[:roil, r])],                            reference_price=B.pc0[(:roil, r)])
             @input(PA[:othr, r],       (1 - HTRNS) * B.toi[r],                          s,              taxes=[Tax(RA[r], tp[:othr, r])],                       reference_price=B.pc0[(:othr, r)])
@@ -313,12 +316,12 @@ function EPPACore(MGE, B, simu::Integer = 0)
             @input(PTRN[r],            B.tottrn[r],                                     s)
             [@input(PA[i, r],          B.xh[(i, r)],                                    a,              taxes=[Tax(RA[r], tp[i, r])],                           reference_price=B.pc0[(i, r)]) for i in NENDT]...
             @input(PA[:dwe, r],       B.xh[(:dwe, r)],                                 dw,             taxes=[Tax(RA[r], tp[:dwe, r])],                        reference_price=B.pc0[(:dwe, r)])
-            @input(PAC[:oil, r],       B.ence1[(:oil, r)],                              oil,            taxes=[Tax(RA[r], tp[:oil, r])],                        reference_price=B.pc0[(:oil, r)])
-            @input(PAC[:gas, r],       B.ence1[(:gas, r)],                              gas,            taxes=[Tax(RA[r], tp[:gas, r])],                        reference_price=B.pc0[(:gas, r)])
-            @input(PAC[:coal, r],      B.ence1[(:coal, r)],                             coal,           taxes=[Tax(RA[r], tp[:coal, r])],                       reference_price=B.pc0[(:coal, r)])
-            @input(PAC[:roil, r],      B.ence1[(:roil, r)] * B.cr[:roil, :final, r],    roil,           taxes=[Tax(RA[r], tp[:roil, r])],                       reference_price=B.pc0[(:roil, r)])
+            @input(PAC[:oil, :households, r],       B.ence1[(:oil, r)],                              oil,            taxes=[Tax(RA[r], tp[:oil, r])],                        reference_price=B.pc0[(:oil, r)])    # 
+            @input(PAC[:gas, :households, r],       B.ence1[(:gas, r)],                              gas,            taxes=[Tax(RA[r], tp[:gas, r])],                        reference_price=B.pc0[(:gas, r)])    # 
+            @input(PAC[:coal, :households, r],      B.ence1[(:coal, r)],                             coal,           taxes=[Tax(RA[r], tp[:coal, r])],                       reference_price=B.pc0[(:coal, r)])    # 
+            @input(PAC[:roil, :households, r],      B.ence1[(:roil, r)] * B.cr[:roil, :final, r],    roil,           taxes=[Tax(RA[r], tp[:roil, r])],                       reference_price=B.pc0[(:roil, r)])    # 
             @input(PA[:roil, r],       B.ence1[(:roil, r)] * (1 - B.cr[:roil, :final, r]), roil,        taxes=[Tax(RA[r], tp[:roil, r])],                       reference_price=B.pc0[(:roil, r)])
-            @input(PAC[:elec, r],      B.ence1[(:elec, r)],                             elec,           taxes=[Tax(RA[r], tp[:elec, r])],                       reference_price=B.pc0[(:elec, r)])
+            @input(PAC[:elec, :households, r],      B.ence1[(:elec, r)],                             elec,           taxes=[Tax(RA[r], tp[:elec, r])],                       reference_price=B.pc0[(:elec, r)])    # 
         end)
         @production(MGE, W[r], [t=0, s=0], begin
             @output(PW[r],             B.cons0[r] + B.inv0[r] + B.hhwedge[r],           t)

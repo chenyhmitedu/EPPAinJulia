@@ -24,8 +24,8 @@ solve!(MGE, cumulative_iteration_limit = 0)
 
 if length(ARGS) == 0
     #filename = "refcalib.jl"
-    #filename = "ref.jl"
-    filename = "cpq.jl"
+    filename = "ref.jl"
+    #filename = "cpq.jl"
 else
     filename = ARGS[1]
 end

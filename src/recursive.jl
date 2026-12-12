@@ -106,7 +106,7 @@ function Recursive(B::NamedTuple, setting::Int64)
         merge!(kw, Dict{Symbol,Any}(
             :cumulative_iteration_limit => iters, :minor_iteration_limit => 100_000, :major_iteration_limit => 400,
             :convergence_tolerance => tol, :proximal_perturbation => prox, :restart_limit => restarts,
-            :crash_method => "none",                   # [Grok fix] skip PATH's crash phase: with Backstop() on, the crash step stalls (e.g. refcalib 2085)
+            :crash_method => "none",                   # Skip PATH's crash phase: with Backstop() on, the crash step stalls (e.g. refcalib 2085)
                                                         # and PATH then burns the iteration limit; starting Newton steps from the warm start solves directly
             :output => "yes", :output_major_iterations => "yes", :output_major_iterations_frequency => 1,
             :output_minor_iterations => "yes", :output_minor_iterations_frequency => 500,
@@ -199,7 +199,18 @@ function Recursive(B::NamedTuple, setting::Int64)
                 # The only reason recursive.jl still updates gdp0 under simu != 0 is for reporting and diagnostics
                 set_value!(MGE[:gdp0][r], simu == 0 ? gprev[r] * (1 + B.argdpgrrate[(prev, r)])^dt : bau[(:gdp0, year)][r])
             end
-            scale!(kfac)
+            # Default start-value growth is now the GDP-target growth gfac (was the capital growth kfac): the first attempt
+            # scales the quantity starts by gfac. gfac is computed here, after gdp0 is advanced, with the same formula the retry
+            # below uses; kfac is still computed above and is not used for the starts any more.
+            gfac = Dict(r => gprev[r] > 0 ? lv(MGE[:gdp0][r]) / gprev[r] : 1.0 for r in REGIONS)
+            scale!(gfac)    # Was: scale!(kfac)
+            for r in REGIONS    # Also start GPROD at prev * gfac / (factor-endowment growth), as the retry does
+                pk = get(base, "PK[$r]", 1.0)
+                pl = get(base, "PL[$r]", 1.0)
+                ef = (pk * lv(MGE[:k0][r]) + pl * lv(MGE[:l0][r])) / (pk * kold[r] + pl * lprev[r])
+                JuMP.set_start_value(get_variable(MGE[:GPROD][r]), get(base, "GPROD[$r]", 1.0) * gfac[r] / ef)
+            end
+            MPSGE.update_internal_start_values!(MGE)
             println("\n================ ", year, " ================")
             flush(stdout)
             p = joinpath(spdir, string(year) * ".jld2")
@@ -214,7 +225,20 @@ function Recursive(B::NamedTuple, setting::Int64)
                     s = get(base, JuMP.name(v), nothing)
                     s === nothing || set_start_value(v, s)
                 end
-                scale!(kfac)
+                # The retry starts from a different point than the first try: quantities scaled by the GDP-target
+                # growth (gfac) instead of capital growth (kfac), and, under TFP calibration (simu = 0), GPROD started at the
+                # productivity that makes factor-endowment growth match the GDP target. Start values only.
+                gfac = Dict(r => gprev[r] > 0 ? lv(MGE[:gdp0][r]) / gprev[r] : 1.0 for r in REGIONS)
+                scale!(gfac)
+                #if simu == 0
+                    for r in REGIONS
+                        pk = get(base, "PK[$r]", 1.0)
+                        pl = get(base, "PL[$r]", 1.0)
+                        ef = (pk * lv(MGE[:k0][r]) + pl * lv(MGE[:l0][r])) / (pk * kold[r] + pl * lprev[r])    # factor-endowment growth
+                        JuMP.set_start_value(get_variable(MGE[:GPROD][r]), get(base, "GPROD[$r]", 1.0) * gfac[r] / ef)
+                    end
+                #end
+                MPSGE.update_internal_start_values!(MGE)
                 stt, res = solve(prox = 1e-4, restarts = 2, iters = 20_000)
             end
             if !(ok(stt) || (isfinite(res) && res <= 1e-4 && gap() <= 1e-4))

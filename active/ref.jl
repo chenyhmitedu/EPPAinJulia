@@ -4,4 +4,6 @@ Run `active/refcalib.jl` first.
 """
 
 include(joinpath(@__DIR__, "refcalib.jl"))
-simu = 1
+
+simu        = 1
+const rer   = nothing
