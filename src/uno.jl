@@ -26,9 +26,6 @@ const LK        = [:lab, :cap]
 const PRIMARY   = [:lab, :cap, :lnd, :res]
 const BTECH     = [:colcap30, :colcap95, :ngcc, :ngcap, :bioelec, :bioccs, :advnucl, :solarstore, :wind, :solar, :windbio, :windgas]
 const BENGR     = [:output_pretax, :output_aftertax, :output_taxrate, :cost_labor, :cost_capital, :cost_fuel, :cost_tnd, :markup, :eta]
-const BKS       = [:colcap30]
-const BKSEN     = [:coal, :gas]
-
 
 ac_group(g) = g in TECH ? :elec : g
 

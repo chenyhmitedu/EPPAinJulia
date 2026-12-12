@@ -1,3 +1,7 @@
+# Vectors for backstop technologies
+
+const BKS       = [:colcap30]
+const BKSEN     = [:coal, :gas]
 
 function Backstop(MGE, B)
 
