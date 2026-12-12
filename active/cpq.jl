@@ -11,8 +11,7 @@ include(joinpath(@__DIR__, "refcalib.jl"))
 simu = 1
 policy = :cpq
 
-# [Grok fix] Added a 2023 column (= 1.10, the value of the surrounding 2020 and 2025 columns): the solve periods
-# now start in 2023, and rer() errors on a missing year.
+# rer() errors on a missing year.
 const RER = gams_table("""
        2023  2025  2030  2035  2040  2045  2050  2055  2060  2065  2070  2075  2080  2085  2090  2095  2100
 usa    1.10  1.10  0.90  0.80  0.70  0.60  0.50  0.45  0.40  0.35  0.30  0.25  0.25  0.25  0.25  0.25  0.25

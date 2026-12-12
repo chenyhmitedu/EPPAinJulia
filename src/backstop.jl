@@ -25,9 +25,6 @@ function Backstop(MGE, B)
     grg     = MGE[:grg]
     CT      = MGE[:CT]
 
-    BKS       = [:colcap30]
-    BKSEN     = [:coal, :gas]
-
     @parameters(MGE, begin
         bres[i=BKS, r=REGIONS], 0.01,                     (description = "Backstop resource supply")
 
@@ -51,7 +48,7 @@ function Backstop(MGE, B)
             @input(PL[r], B.bintl[i, r] , s2)    
             @input(PK[r], B.bintk[i, r] , s2)    
             @input(PBC[:coal, r], B.binf[i, r] , s5, taxes = [Tax(RA[r], B.bintif[i, r])])    # Backstop power buys its fuel from the backstop-only market PBC (was PAC[:coal, :elec, r])
-            @input(PBF[i, r], 0.005, s)  
+            @input(PBF[i, r], 0.01, s)  
         end)
     end
 
@@ -76,7 +73,7 @@ function Backstop(MGE, B)
             @endowment(PG[r],          -grg[r])
             @endowment(PHOM[r],        B.homadj[r])
             @endowment(PT,             B.trnadj[r])
-            [@endowment(PBF[j, r],      bres[j, r]) for j in [:colcap30]]...
+            [@endowment(PBF[j, r],     bres[j, r]) for j in BKS]...
         end)
 
         # MGE.final_demands is a field of the model object, a dictionary where MPSGE collects all of those 

@@ -195,7 +195,12 @@ function Recursive(B::NamedTuple, setting::Int64)
                 knew = scale * ROR * B.inv0[r] * max(lv(MGE[:INV][r]), 0.0) * boost + kold[r] * (1 - DPE)^dt
                 set_value!(MGE[:k0][r], max(knew, 1e-8))
                 kfac[r] = kold[r] > 0 ? knew / kold[r] : 1.0
-                
+    
+                # Fixed factor
+                for j in BKS 
+                    set_value!(MGE[:bres][j, r], 0.01 * (year-years[1]))
+                end
+
                 # The only reason recursive.jl still updates gdp0 under simu != 0 is for reporting and diagnostics
                 set_value!(MGE[:gdp0][r], simu == 0 ? gprev[r] * (1 + B.argdpgrrate[(prev, r)])^dt : bau[(:gdp0, year)][r])
             end
