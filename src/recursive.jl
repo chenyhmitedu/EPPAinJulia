@@ -165,7 +165,7 @@ function Recursive(B::NamedTuple, setting::Int64)
             isfile(p) && load_point!(MGE, p)
             println("\n================ ", year, " (benchmark) ================")
             flush(stdout)
-            stt, res = solve(iters = 200, tol = 1e-5, prox = 0.0, restarts = 2)
+            stt, res = solve(iters = 2000, tol = 1e-5, prox = 0.0, restarts = 2)
             println("benchmark ", stt, " res ", res)
             flush(stdout)
             warm!()
@@ -204,17 +204,23 @@ function Recursive(B::NamedTuple, setting::Int64)
                 # The only reason recursive.jl still updates gdp0 under simu != 0 is for reporting and diagnostics
                 set_value!(MGE[:gdp0][r], simu == 0 ? gprev[r] * (1 + B.argdpgrrate[(prev, r)])^dt : bau[(:gdp0, year)][r])
             end
+            # The first attempt now starts from last period's solution as it is (no scaling). warm!() at the end of
+            # the previous period already set every start to its solved level, so nothing needs to be set here. The gfac-scaled
+            # start below (quantities * gfac, GPROD * gfac / ef) is still used, but only by the scaled retry further down.
+            # Reason: in refcalib 2095 the gfac-scaled start sent PATH cycling on m_c[PK[USA]] / i_b[RA[USA]] until the
+            # iteration limit, while the unscaled start solves 2095 in about 20 major iterations. Same rule in every period
+            # and scenario. Under simu = 1, GPROD now starts at its bau value set above (it was overwritten by the formula).
             # Default start-value growth is now the GDP-target growth gfac (was the capital growth kfac): the first attempt
             # scales the quantity starts by gfac. gfac is computed here, after gdp0 is advanced, with the same formula the retry
             # below uses; kfac is still computed above and is not used for the starts any more.
-            gfac = Dict(r => gprev[r] > 0 ? lv(MGE[:gdp0][r]) / gprev[r] : 1.0 for r in REGIONS)
-            scale!(gfac)    # Was: scale!(kfac)
-            for r in REGIONS    # Also start GPROD at prev * gfac / (factor-endowment growth), as the retry does
-                pk = get(base, "PK[$r]", 1.0)
-                pl = get(base, "PL[$r]", 1.0)
-                ef = (pk * lv(MGE[:k0][r]) + pl * lv(MGE[:l0][r])) / (pk * kold[r] + pl * lprev[r])
-                JuMP.set_start_value(get_variable(MGE[:GPROD][r]), get(base, "GPROD[$r]", 1.0) * gfac[r] / ef)
-            end
+            # gfac = Dict(r => gprev[r] > 0 ? lv(MGE[:gdp0][r]) / gprev[r] : 1.0 for r in REGIONS)    # Off for the first attempt
+            # scale!(gfac)    # Was: scale!(kfac)                                                      # Off for the first attempt
+            # for r in REGIONS    # Also start GPROD at prev * gfac / (factor-endowment growth), as the retry does   # Off
+            #     pk = get(base, "PK[$r]", 1.0)
+            #     pl = get(base, "PL[$r]", 1.0)
+            #     ef = (pk * lv(MGE[:k0][r]) + pl * lv(MGE[:l0][r])) / (pk * kold[r] + pl * lprev[r])
+            #     JuMP.set_start_value(get_variable(MGE[:GPROD][r]), get(base, "GPROD[$r]", 1.0) * gfac[r] / ef)
+            # end
             MPSGE.update_internal_start_values!(MGE)
             println("\n================ ", year, " ================")
             flush(stdout)

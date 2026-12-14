@@ -1,6 +1,6 @@
 # Vectors for backstop technologies
 
-const BKS       = [:colcap30]
+const BKS       = [:colcap30, :colcap95, :ngcc, :ngcap, :windgas, :bioelec, :bioccs]
 const BKSEN     = [:coal, :gas]
 
 function Backstop(MGE, B)
@@ -8,7 +8,6 @@ function Backstop(MGE, B)
     PD      = MGE[:PD]
     PL      = MGE[:PL]
     PK      = MGE[:PK]
-    PAC     = MGE[:PAC]
     PA      = MGE[:PA]
     PW      = MGE[:PW]
     PF      = MGE[:PF]
@@ -42,9 +41,13 @@ function Backstop(MGE, B)
     @commodities(MGE, begin
         PBF[i=BKS, r=REGIONS],                            (description = "Resource factor price")
         PBC[e=BKSEN, r=REGIONS],                          (description = "Price index for combusted energy input used only by backstop technologies")
-    end)
+   end)
    
-    for i ∈ BKS
+    @auxiliaries(MGE, begin         
+        BE[e=BKSEN, g=BKS, r=REGIONS],                    (description = "Combusted energy use by energy, sector, and region in EJ", lower_bound = 0, start = 0)
+    end)            
+
+    for i in BKS
         @production(MGE, EB[i, r=REGIONS], [t = 0, s = 0.3, s1 => s = 0.0, s2 => s1 = 0.5, s3 => s1 = 0.0, s4 => s3 = 0.5, s5 => s3 = 0.0], begin
             @output(PD[:elec, r],B.bout[i, r], t, taxes = [Tax(RA[r], B.td[r, :elec])])
             @input(PL[r], B.binl[i, r] , s4)    
@@ -52,7 +55,7 @@ function Backstop(MGE, B)
             @input(PL[r], B.bintl[i, r] , s2)    
             @input(PK[r], B.bintk[i, r] , s2)    
             @input(PBC[:coal, r], B.binf[i, r] , s5, taxes = [Tax(RA[r], B.bintif[i, r])])    # Backstop power buys its fuel from the backstop-only market PBC (was PAC[:coal, :elec, r])
-            @input(PBF[i, r], 0.01, s)  
+             @input(PBF[i, r], 0.01, s)  
         end)
     end
 
@@ -63,6 +66,17 @@ function Backstop(MGE, B)
             @output(PBC[e, r],     B.binf[g, r],       t)
             @input(PA[e, r],       B.binf[g, r],       s, taxes=[Tax(RA[r], CT[e, :elec, r])])
         end)
+    end
+
+    for r in REGIONS, g in BKS, e in BKSEN
+        expr = if g in [:colcap30, :colcap95]
+                    B.ejuse_over_euse[(e, :cele, r)] * B.binf[(g, r)] * ACB[e, g, r]
+                elseif g in [:ngcc, :ngcap, :ngt, :windgas]
+                    B.ejuse_over_euse[(e, :gele, r)] * B.binf[(g, r)] * ACB[e, g, r]
+                else
+                    0.0
+                end
+        @aux_constraint(MGE, BE[e, g, r], BE[e, g, r] - expr)
     end
 
     # Overwrite the demand block in core.jl
