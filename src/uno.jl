@@ -739,18 +739,18 @@ function Uno_data(data::Dict)
     )
 
     binf = Dict(
-        (i, r) => begin
-            val = if i in [:colcap30, :colcap95]
+        (i, e, r) => begin
+            val = if (i in [:colcap30, :colcap95]) && (e == :coal)
                 data["lcoe"][:cost_fuel, i] * data["lcoe"][r, :coal_price_scalar]
-            elseif i in [:ngcc, :ngcap, :ngt, :windgas]
+            elseif (i in [:ngcc, :ngcap, :ngt, :windgas]) && (e == :gas)
                 data["lcoe"][:cost_fuel, i] * data["lcoe"][r, :gas_price_scalar]
-            elseif i in [:bioelec, :bioccs, :windbio]
+            elseif (i in [:bioelec, :bioccs, :windbio]) && (e == :bio)
                 data["lcoe"][:cost_fuel, i] * data["lcoe"][r, :bio_price_scalar]
             else
                 0.0
             end
         end
-        for i in BTECH, r in REGIONS
+        for i in BTECH, e in [:coal, :gas, :bio], r in REGIONS
     )
 
     bintl = Dict(
@@ -764,16 +764,16 @@ function Uno_data(data::Dict)
     )
 
     bintif = Dict(
-        (i, r) => begin
-            val = if i in [:colcap30, :colcap95]
+        (i, e, r) => begin
+            val = if (i in [:colcap30, :colcap95]) && (e == :coal)
                 data["lcoe"][:cost_fuel_taxrate, i] * data["lcoe"][r, :coal_taxr_scalar]
-            elseif i in [:ngcc, :ngcap, :ngt, :windgas]
+            elseif (i in [:ngcc, :ngcap, :ngt, :windgas]) && (e == :gas)
                 data["lcoe"][:cost_fuel_taxrate, i] * data["lcoe"][r, :gas_taxr_scalar]
             else
                 data["lcoe"][:cost_fuel_taxrate, i]
             end
         end
-        for i in BTECH, r in REGIONS
+        for i in BTECH, e in [:coal, :gas, :bio], r in REGIONS
     )
 
     eta0 = Dict(
@@ -810,11 +810,11 @@ function Uno_data(data::Dict)
     qfuel = Dict(
         (i, r) => begin
             val = if i in [:colcap30, :colcap95]
-                binf[i, r]/pfuel[:coal, :cele, r]
+                binf[i, :coal, r]/pfuel[:coal, :cele, r]
             elseif i in [:ngcc, :ngcap, :ngt]
-                binf[i, r]/pfuel[:gas, :gele, r]
+                binf[i, :gas, r]/pfuel[:gas, :gele, r]
             elseif i in [:bioelec, :bioccs]
-                binf[i, r]/pfuel[:bio, :rele, r]
+                binf[i, :bio, r]/pfuel[:bio, :rele, r]
             else
                 0.0
             end
@@ -841,7 +841,7 @@ function Uno_data(data::Dict)
     )
 
     bmkup = Dict(
-        (i, r) => (binl[i, r] + bink[i, r] + binf[i, r] * (1 + bintif[i, r]) + bintl[i, r] + bintk[i, r])
+        (i, r) => (binl[i, r] + bink[i, r] + sum(binf[i, e, r] * (1 + bintif[i, e, r]) for e in [:coal, :gas, :bio]) + bintl[i, r] + bintk[i, r])
                   / (bout[i, r] * (1-data["lcoe"][:output_taxrate, i]*data["lcoe"][r, :elec_taxr_scalar]))
         for i in BTECH, r in REGIONS
     )

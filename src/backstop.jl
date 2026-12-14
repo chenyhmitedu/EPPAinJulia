@@ -1,6 +1,6 @@
 # Vectors for backstop technologies
 
-const BKS       = [:colcap30, :colcap95, :ngcc, :ngcap, :windgas, :bioelec, :bioccs]
+const BKS       = [:colcap30, :colcap95, :ngcc, :ngcap, :windgas, :advnucl, :solarstore]
 const BKSEN     = [:coal, :gas]
 
 function Backstop(MGE, B)
@@ -54,7 +54,7 @@ function Backstop(MGE, B)
             @input(PK[r], B.bink[i, r] , s4)    
             @input(PL[r], B.bintl[i, r] , s2)    
             @input(PK[r], B.bintk[i, r] , s2)    
-            @input(PBC[:coal, r], B.binf[i, r] , s5, taxes = [Tax(RA[r], B.bintif[i, r])])    # Backstop power buys its fuel from the backstop-only market PBC (was PAC[:coal, :elec, r])
+            [@input(PBC[e, r], B.binf[i, e, r] , s5, taxes = [Tax(RA[r], B.bintif[i, e, r])]) for e in BKSEN]...    # Backstop power buys its fuel from the backstop-only market PBC (was PAC[:coal, :elec, r])
              @input(PBF[i, r], 0.01, s)  
         end)
     end
@@ -63,16 +63,16 @@ function Backstop(MGE, B)
     # PAC[e, :elec, r] with the power technologies. It still pays the carbon tax CT[e, :elec, r] on the fuel it buys.
     for e in BKSEN, g in BKS, r in REGIONS
         @production(MGE, ACB[e, g, r], [t=0, s=0], begin
-            @output(PBC[e, r],     B.binf[g, r],       t)
-            @input(PA[e, r],       B.binf[g, r],       s, taxes=[Tax(RA[r], CT[e, :elec, r])])
+            @output(PBC[e, r],     B.binf[g, e, r],       t)
+            @input(PA[e, r],       B.binf[g, e, r],       s, taxes=[Tax(RA[r], CT[e, :elec, r])])
         end)
     end
 
     for r in REGIONS, g in BKS, e in BKSEN
         expr = if g in [:colcap30, :colcap95]
-                    B.ejuse_over_euse[(e, :cele, r)] * B.binf[(g, r)] * ACB[e, g, r]
+                    B.ejuse_over_euse[(e, :cele, r)] * B.binf[(g, e, r)] * ACB[e, g, r]
                 elseif g in [:ngcc, :ngcap, :ngt, :windgas]
-                    B.ejuse_over_euse[(e, :gele, r)] * B.binf[(g, r)] * ACB[e, g, r]
+                    B.ejuse_over_euse[(e, :gele, r)] * B.binf[(g, e, r)] * ACB[e, g, r]
                 else
                     0.0
                 end
