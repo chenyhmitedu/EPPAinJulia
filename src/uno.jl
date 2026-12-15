@@ -857,6 +857,11 @@ function Uno_data(data::Dict)
         for i in BTECH, r in REGIONS
     )
 
+    frseq = Dict(
+        i => data["lcoe"][:frseq, i]
+        for i in BTECH
+    )
+
     datac["kapital"]     = kapital
     datac["labor"]       = labor
     datac["ffact"]       = ffact
@@ -957,6 +962,7 @@ function Uno_data(data::Dict)
     datac["eta"]         = eta
     datac["bmkup"]       = bmkup
     datac["check_eta"]   = check_eta
+    datac["frseq"]       = frseq
 
     return datac
 

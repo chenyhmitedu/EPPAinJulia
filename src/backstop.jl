@@ -1,6 +1,6 @@
 # Vectors for backstop technologies
 
-const BKS       = [:colcap30, :colcap95, :ngcc, :ngcap, :windgas, :advnucl, :solarstore]
+const BKS       = [:colcap30, :colcap95, :ngcc, :ngcap]
 const BKSEN     = [:coal, :gas]
 
 function Backstop(MGE, B)
@@ -30,7 +30,6 @@ function Backstop(MGE, B)
 
     @parameters(MGE, begin
         bres[i=BKS, r=REGIONS], 0.01,                     (description = "Backstop resource supply")
-
     end)
 
     @sectors(MGE, begin    
@@ -64,7 +63,7 @@ function Backstop(MGE, B)
     for e in BKSEN, g in BKS, r in REGIONS
         @production(MGE, ACB[e, g, r], [t=0, s=0], begin
             @output(PBC[e, r],     B.binf[g, e, r],       t)
-            @input(PA[e, r],       B.binf[g, e, r],       s, taxes=[Tax(RA[r], CT[e, :elec, r])])
+            @input(PA[e, r],       B.binf[g, e, r],       s, taxes=[Tax(RA[r], CT[e, :elec, r] * (1-B.frseq[g]))])
         end)
     end
 
