@@ -39,10 +39,9 @@ using DataFrames, XLSX
 
 df   = DataFrame(identity.(results[2]))   # identity. narrows Vector{NamedTuple} to a concrete type
 vars = [:gprod, :rgdp, :target, :ftotco2, :cp]
-sheets = [string(v) => unstack(df, :year, :region, v) for v in vars]
+sheets = [string(v) => rename(select(df, :year, :region, v), v => :value) for v in vars]
 
 outdir = joinpath(@__DIR__, "results")
-isdir(outdir) || mkpath(outdir) 
+isdir(outdir) || mkpath(outdir)
 outfile = joinpath(outdir, "results_$(filename[1:end-3]).xlsx")
 XLSX.writetable(outfile, sheets...; overwrite = true)
-

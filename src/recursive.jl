@@ -285,6 +285,7 @@ function Recursive(B::NamedTuple, setting::Int64)
             push!(rows, (year = year, region = r, gprod = lv(MGE[:GPROD][r]), rgdp = lv(MGE[:RGDP][r]),
                          target = lv(MGE[:gdp0][r]), ftotco2 = lv(MGE[:FTOTCO2][r]), cp = lv(MGE[:CP][r]), 
                          status = string(stt)))
+
         end
 
         passed = simu == 0 ? (ok(stt) || (isfinite(res) && res <= 1.0 && g <= 1e-4)) : (ok(stt) || (isfinite(res) && res <= 1e-4))
