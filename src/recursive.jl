@@ -33,13 +33,12 @@ function Recursive(B::NamedTuple, setting::Int64)
     casename = isdefined(Main, :filename) ? splitext(basename(Main.filename))[1] : "refcalib"
     years    = B.year
 
+    gprod0   = Dict{Tuple{Int, Symbol}, Float64}((y, r) => 0.0 for y in years, r in REGIONS)
+    gdp0     = Dict{Tuple{Int, Symbol}, Float64}((y, r) => 0.0 for y in years, r in REGIONS)
+    ftotco20 = Dict{Tuple{Int, Symbol}, Float64}((y, r) => 0.0 for y in years, r in REGIONS)
+
     bau_path = normpath(joinpath(@__DIR__, "..", "data", "bau.jld2"))
     bau      = nothing
-    if simu == 1
-        isfile(bau_path) || error("missing ", bau_path, "; run active/refcalib.jl (simu = 0) first")
-        bau = JLD2.load(bau_path, "bau")
-        haskey(bau, (:gdp0, years[1])) || error(bau_path, " has no gdp0 (written by an older refcalib run); rerun active/refcalib.jl (simu = 0) first")
-    end
     rer === nothing || simu == 1 || error("a scenario that defines rer (CO2 cap) needs simu = 1, since the cap is built from bau.jld2")
     spdir = joinpath(@__DIR__, "..", "savepoint", casename)
     mkpath(spdir)       # If spdir already exists as a directory, Julia continues without changing its contents.
@@ -143,24 +142,25 @@ function Recursive(B::NamedTuple, setting::Int64)
     stt, res = JuMP.MOI.OPTIMIZE_NOT_CALLED, NaN        # Initialize the solver's termination status and residual in the outer scope before the loop starts.
     finished = false                                    # Track if the run made it through the final period. = true after the last year passes its check and saves (see next finished). 
 
-    for (k, year) in enumerate(years)
+    for (t, year) in enumerate(years)
 
         # Exogenous parameters for this period
         gprev = Dict(r => lv(MGE[:gdp0][r]) for r in REGIONS)            # previous GDP target (used by damping)
         lprev = Dict(r => lv(MGE[:l0][r]) for r in REGIONS)              # previous labor endowment
         if simu == 1
+            bau = load("./data/bau.jld2")
             for r in REGIONS
-                set_value!(MGE[:gprod0][r], bau[(:gprod, year)][r])
-                JuMP.set_start_value(get_variable(MGE[:GPROD][r]), bau[(:gprod, year)][r])
-                k == 1 && set_value!(MGE[:gdp0][r], bau[(:gdp0, year)][r])
+                set_value!(MGE[:gprod0][r], bau["gprod0"][year, r])
+                JuMP.set_start_value(get_variable(MGE[:GPROD][r]), bau["gprod0"][year, r])
+                t == 1 && set_value!(MGE[:gdp0][r], bau["gdp0"][year, r])
             end
         end
         rer === nothing || haskey(bau, (:ftotco20, year)) || error("bau.jld2 has no ftotco20 for $year; run active/refcalib.jl first")
         for r in REGIONS                                                  # CO2 cap: bau ftotco20 * rer if the scenario defines rer, otherwise non-binding
-            set_value!(MGE[:co2cap][r], rer === nothing ? 1.0e6 * B.ftotco20[r] : bau[(:ftotco20, year)][r] * float(rer(Symbol(lowercase(string(r))), year)))
+            set_value!(MGE[:co2cap][r], rer === nothing ? 1.0e6 * B.ftotco20[r] : bau["ftotco20"][year, r] * float(rer(Symbol(lowercase(string(r))), year)))
         end
 
-        if k == 1                                                         # Benchmark
+        if t == 1                                                         # Benchmark
             p = joinpath(spdir, string(year) * ".jld2")
             isfile(p) && load_point!(MGE, p)
             println("\n================ ", year, " (benchmark) ================")
@@ -175,9 +175,9 @@ function Recursive(B::NamedTuple, setting::Int64)
             set_value!(MGE[:aeei][i, r], (1 + get(B.aeeigr, (i, r), 0.0))^(-max(year - years[1], 0)))
         end
 
-        if k > 1
+        if t > 1
             # Advance labor, capital, and the GDP target from the previous period
-            prev = years[k - 1]
+            prev = years[t - 1]
             dt   = year - prev
             base = starts()                                               # starts before advancing
             kfac = Dict{Symbol,Float64}()
@@ -190,7 +190,7 @@ function Recursive(B::NamedTuple, setting::Int64)
                 
                 # Capital endowment
                 scale = (B.kapital[r] - B.kapital[r] * (1 - DPE)^(years[3] - years[2])) / (0.95 * ROR * B.inv0[r])
-                boost = k - 1 > 5 ? 1.0 : (r == :mex ? 1.05^(6 - k) : 1.10^(7 - k))
+                boost = t - 1 > 5 ? 1.0 : (r == :mex ? 1.05^(6 - t) : 1.10^(7 - t))
                 kold[r] = lv(MGE[:k0][r])
                 knew = scale * ROR * B.inv0[r] * max(lv(MGE[:INV][r]), 0.0) * boost + kold[r] * (1 - DPE)^dt
                 set_value!(MGE[:k0][r], max(knew, 1e-8))
@@ -202,7 +202,7 @@ function Recursive(B::NamedTuple, setting::Int64)
                 end
 
                 # The only reason recursive.jl still updates gdp0 under simu != 0 is for reporting and diagnostics
-                set_value!(MGE[:gdp0][r], simu == 0 ? gprev[r] * (1 + B.argdpgrrate[(prev, r)])^dt : bau[(:gdp0, year)][r])
+                set_value!(MGE[:gdp0][r], simu == 0 ? gprev[r] * (1 + B.argdpgrrate[(prev, r)])^dt : bau["gdp0"][year, r])
             end
             # The first attempt now starts from last period's solution as it is (no scaling). warm!() at the end of
             # the previous period already set every start to its solved level, so nothing needs to be set here. The gfac-scaled
@@ -297,18 +297,23 @@ function Recursive(B::NamedTuple, setting::Int64)
         println("savepoint ", save_point(MGE, joinpath(spdir, string(year) * ".jld2")))
         flush(stdout)
         finished = year == years[end]
+
+        if simu == 0
+            for r in REGIONS
+                gprod0[year, r]      = value(MGE[:GPROD][r])
+                gdp0[year, r]       = value(MGE[:gdp0][r])
+                ftotco20[year, r]   = value(MGE[:FTOTCO2][r])
+            end
+        else
+            # Do nothing
+        end
+
     end
 
-    if simu == 0 && finished                       # bau.jld2: (:gprod | :gdp0 | :ftotco20, year) => region => value
-        saved = Dict{Tuple{Symbol,Int},Dict{Symbol,Float64}}()
-        for row in rows, (key, v) in ((:gprod, row.gprod), (:gdp0, row.target), (:ftotco20, row.ftotco2))
-            get!(saved, (key, row.year), Dict{Symbol,Float64}())[row.region] = v
-        end
-        mkpath(dirname(bau_path))
-        JLD2.save(bau_path, "bau", saved)
-        println("wrote ", bau_path)
-        flush(stdout)
+    if simu == 0
+        JLD2.@save bau_path gprod0 gdp0 ftotco20
     end
-    return MGE, rows
+  
+    return MGE, gprod0, gdp0, ftotco20
 
 end
