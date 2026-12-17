@@ -138,7 +138,6 @@ function Recursive(B::NamedTuple, setting::Int64)
     end
 
     # Set up the state that the period loop fills in and that the end of Recursive reads.
-    rows = NamedTuple[]                                 # Create an empty list to collect one summary record per region and period as the loop runs.
     stt, res = JuMP.MOI.OPTIMIZE_NOT_CALLED, NaN        # Initialize the solver's termination status and residual in the outer scope before the loop starts.
     finished = false                                    # Track if the run made it through the final period. = true after the last year passes its check and saves (see next finished). 
 
@@ -281,13 +280,6 @@ function Recursive(B::NamedTuple, setting::Int64)
         end
         println(year, " ", stt, " res ", res, " gap ", g)
         flush(stdout)
-
-        for r in REGIONS
-            push!(rows, (year = year, region = r, gprod = lv(MGE[:GPROD][r]), rgdp = lv(MGE[:RGDP][r]),
-                         target = lv(MGE[:gdp0][r]), ftotco2 = lv(MGE[:FTOTCO2][r]), cp = lv(MGE[:CP][r]), 
-                         status = string(stt)))
-
-        end
 
         passed = simu == 0 ? (ok(stt) || (isfinite(res) && res <= 1.0 && g <= 1e-4)) : (ok(stt) || (isfinite(res) && res <= 1e-4))
         if !passed
