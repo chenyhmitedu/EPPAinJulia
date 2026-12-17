@@ -31,9 +31,10 @@ else
 end
 
 case = joinpath(@__DIR__, "active/", filename)
+RER = nothing
 include(case)
 
-results = Recursive(B, 0)
+results = Recursive(B, 0; rer = @isdefined(RER) ? RER : nothing)   
 
 using DataFrames, XLSX
 

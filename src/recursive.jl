@@ -26,10 +26,9 @@ function load_point!(m, path)
 
 end
 
-function Recursive(B::NamedTuple, setting::Int64)
+function Recursive(B::NamedTuple, setting::Int64; rer = nothing)   
 
     simu     = isdefined(Main, :simu) ? Int(Main.simu) : Int(setting)       # 0: TFP calibration (refcalib), 1: GPROD from bau.jld2
-    rer      = isdefined(Main, :rer) ? Main.rer : nothing                   # CO2 cap factor rer(r, t) from the scenario file; nothing = no cap (refcalib, ref)
     casename = isdefined(Main, :filename) ? splitext(basename(Main.filename))[1] : "refcalib"
     years    = B.year
 
@@ -37,9 +36,11 @@ function Recursive(B::NamedTuple, setting::Int64)
     gdp0     = Dict{Tuple{Int, Symbol}, Float64}((y, r) => 0.0 for y in years, r in REGIONS)
     ftotco20 = Dict{Tuple{Int, Symbol}, Float64}((y, r) => 0.0 for y in years, r in REGIONS)
 
+    rgdp     = Dict{Tuple{Int, Symbol}, Float64}((y, r) => 0.0 for y in years, r in REGIONS)
+    ftotco2  = Dict{Tuple{Int, Symbol}, Float64}((y, r) => 0.0 for y in years, r in REGIONS)
+
     bau_path = normpath(joinpath(@__DIR__, "..", "data", "bau.jld2"))
     bau      = nothing
-    rer === nothing || simu == 1 || error("a scenario that defines rer (CO2 cap) needs simu = 1, since the cap is built from bau.jld2")
     spdir = joinpath(@__DIR__, "..", "savepoint", casename)
     mkpath(spdir)       # If spdir already exists as a directory, Julia continues without changing its contents.
     println(simu == 0 ? "\nTFP calibration (simu = 0)" : "\nendogenous GDP, GPROD from bau.jld2 (simu = 1)")
@@ -154,10 +155,11 @@ function Recursive(B::NamedTuple, setting::Int64)
                 t == 1 && set_value!(MGE[:gdp0][r], bau["gdp0"][year, r])
             end
         end
-                                    # true only if for each region r, the key (year, r) exists
-        rer === nothing || all(r -> haskey(bau["ftotco20"], (year, r)), REGIONS) || error("bau.jld2 has no ftotco20 for $year; run active/refcalib.jl first")
-        for r in REGIONS                                                  # CO2 cap: bau ftotco20 * rer if the scenario defines rer, otherwise non-binding
-            set_value!(MGE[:co2cap][r], rer === nothing ? 1.0e6 * B.ftotco20[r] : bau["ftotco20"][year, r] * float(rer(Symbol(lowercase(string(r))), year)))
+
+        simu == 0 ? rer = nothing : rer
+
+        for r in REGIONS                                                  
+            set_value!(MGE[:co2cap][r], rer === nothing ? 1.0e6 * B.ftotco20[r] : bau["ftotco20"][year, r] * rer[r, year]) 
         end
 
         if t == 1                                                         # Benchmark
@@ -291,18 +293,22 @@ function Recursive(B::NamedTuple, setting::Int64)
         flush(stdout)
         finished = year == years[end]
 
-        if simu == 0
-            for r in REGIONS
-                gprod0[year, r]      = value(MGE[:GPROD][r])
+        for r in REGIONS
+            if simu == 0
+                gprod0[year, r]     = value(MGE[:GPROD][r])
                 gdp0[year, r]       = value(MGE[:gdp0][r])
                 ftotco20[year, r]   = value(MGE[:FTOTCO2][r])
+                JLD2.@save bau_path gprod0 gdp0 ftotco20
+            else
+                gprod0[year, r]     = bau["gprod0"][year, r]
+                gdp0[year, r]       = bau["gdp0"][year, r]
+                ftotco20[year, r]   = bau["ftotco20"][year, r]                
             end
-            JLD2.@save bau_path gprod0 gdp0 ftotco20
-        else
-            # Do nothing
+            rgdp[year, r]           = value(MGE[:RGDP][r])
+            ftotco2[year, r]        = value(MGE[:FTOTCO2][r])
         end
     end
   
-    return MGE, gprod0, gdp0, ftotco20
+    return MGE, rgdp, ftotco2, gdp0, ftotco20
 
 end
