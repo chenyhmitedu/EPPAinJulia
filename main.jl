@@ -23,17 +23,15 @@ solve!(MGE, cumulative_iteration_limit = 0)
 #df_filtered = df[(df.margin .> 1e-5) .| (df.margin .< -1e-5), :]
 
 if length(ARGS) == 0
-    filename = "refcalib.jl"
+    #filename = "refcalib.jl"
     #filename = "ref.jl"
-    #filename = "cpq.jl"
+    filename = "cpq.jl"
 else
     filename = ARGS[1]
 end
 
 case = joinpath(@__DIR__, "active/", filename)
-RER = nothing
 include(case)
-
 results = Recursive(B, 0; rer = @isdefined(RER) ? RER : nothing)   
 
 using DataFrames, XLSX
