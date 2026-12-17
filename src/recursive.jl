@@ -155,7 +155,8 @@ function Recursive(B::NamedTuple, setting::Int64)
                 t == 1 && set_value!(MGE[:gdp0][r], bau["gdp0"][year, r])
             end
         end
-        rer === nothing || haskey(bau, (:ftotco20, year)) || error("bau.jld2 has no ftotco20 for $year; run active/refcalib.jl first")
+                                    # true only if for each region r, the key (year, r) exists
+        rer === nothing || all(r -> haskey(bau["ftotco20"], (year, r)), REGIONS) || error("bau.jld2 has no ftotco20 for $year; run active/refcalib.jl first")
         for r in REGIONS                                                  # CO2 cap: bau ftotco20 * rer if the scenario defines rer, otherwise non-binding
             set_value!(MGE[:co2cap][r], rer === nothing ? 1.0e6 * B.ftotco20[r] : bau["ftotco20"][year, r] * float(rer(Symbol(lowercase(string(r))), year)))
         end
@@ -304,14 +305,10 @@ function Recursive(B::NamedTuple, setting::Int64)
                 gdp0[year, r]       = value(MGE[:gdp0][r])
                 ftotco20[year, r]   = value(MGE[:FTOTCO2][r])
             end
+            JLD2.@save bau_path gprod0 gdp0 ftotco20
         else
             # Do nothing
         end
-
-    end
-
-    if simu == 0
-        JLD2.@save bau_path gprod0 gdp0 ftotco20
     end
   
     return MGE, gprod0, gdp0, ftotco20
