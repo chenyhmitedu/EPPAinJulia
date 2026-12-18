@@ -23,9 +23,9 @@ solve!(MGE, cumulative_iteration_limit = 0)
 #df_filtered = df[(df.margin .> 1e-5) .| (df.margin .< -1e-5), :]
 
 if length(ARGS) == 0
-    #filename = "refcalib.jl"
+    filename = "refcalib.jl"
     #filename = "ref.jl"
-    filename = "cpq.jl"
+    #filename = "cpq.jl"
 else
     filename = ARGS[1]
 end
@@ -41,12 +41,12 @@ df_rgdp     = DataFrame(year   = [k[1] for k in keys(d)],
                         region = [k[2] for k in keys(d)],
                         value  = collect(values(d)))
 
-d           = results[4]                                                 # rgdp
+d           = results[4]                                                 # ftotco2
 df_ftotco2  = DataFrame(year   = [k[1] for k in keys(d)],
                         region = [k[2] for k in keys(d)],
                         value  = collect(values(d)))
 
-d           = results[5]                                                 # rgdp
+d           = results[5]                                                 # eb
 df_eb       = DataFrame(year   = [k[1] for k in keys(d)],
                         tech   = [k[2] for k in keys(d)],
                         region = [k[3] for k in keys(d)],

@@ -39,7 +39,7 @@ function Backstop(MGE, B)
 
     @commodities(MGE, begin
         PBF[i=BKS, r=REGIONS],                            (description = "Resource factor price")
-        PBC[e=BKSEN, i=BKS, r=REGIONS],                   (description = "Price index for combusted energy input used only by backstop technologies")
+        PBC[i=BKS, r=REGIONS],                            (description = "Price index for combusted energy input used only by backstop technologies")
    end)
    
     @auxiliaries(MGE, begin         
@@ -53,16 +53,16 @@ function Backstop(MGE, B)
             @input(PK[r], B.bink[i, r] , s4)    
             @input(PL[r], B.bintl[i, r] , s2)    
             @input(PK[r], B.bintk[i, r] , s2)    
-            [@input(PBC[e, i, r], B.binf[i, e, r] , s5, taxes = [Tax(RA[r], B.bintif[i, e, r])]) for e in BKSEN]...    # Backstop power buys its fuel from the backstop-only market PBC (was PAC[:coal, :elec, r])
+            [@input(PBC[i, r], B.binf[i, e, r] , s5, taxes = [Tax(RA[r], B.bintif[i, e, r])]) for e in BKSEN]...    # Backstop power buys its fuel from the backstop-only market PBC (was PAC[:coal, :elec, r])
             @input(PBF[i, r], 0.01, s)  
         end)
     end
 
-    # ACB supplies the backstop-only market PBC[e, r], not the regular PAC market, so the backstop no longer shares
+    # ACB supplies the backstop-only market PBC[g, r], not the regular PAC market, so the backstop no longer shares
     # PAC[e, :elec, r] with the power technologies. It still pays the carbon tax CT[e, :elec, r] on the fuel it buys.
     for e in BKSEN, g in BKS, r in REGIONS
         @production(MGE, ACB[e, g, r], [t=0, s=0], begin
-            @output(PBC[e, g, r],  B.binf[g, e, r],       t)
+            @output(PBC[g, r],  B.binf[g, e, r], t)
             @input(PA[e, r],       B.binf[g, e, r],       s, taxes=[Tax(RA[r], CT[e, :elec, r] * (1-B.frseq[g]))])
         end)
     end

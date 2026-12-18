@@ -79,7 +79,8 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing)
         for v in all_variables(jm)
             JuMP.is_fixed(v) && continue
             n = JuMP.name(v)
-            any(p -> startswith(n, p), ("P", "RA", "GPROD", "RGDP", "CT", "CP")) && continue
+            # any(p -> startswith(n, p), ("P", "RA", "GPROD", "RGDP", "CT", "CP")) && continue. Also scale RA and RGDP with quantities
+            any(p -> startswith(n, p), ("P", "GPROD", "CT", "CP")) && continue   
             s = start_value(v)
             (s === nothing || !isfinite(s) || s == 0) && continue
             m = match(r"\[([^\]]+)\]$", n)
@@ -107,7 +108,8 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing)
         merge!(kw, Dict{Symbol,Any}(
             :cumulative_iteration_limit => iters, :minor_iteration_limit => 100_000, :major_iteration_limit => 400,
             :convergence_tolerance => tol, :proximal_perturbation => prox, :restart_limit => restarts,
-            :crash_method => "none",                   # Skip PATH's crash phase: with Backstop() on, the crash step stalls (e.g. refcalib 2085)
+            # :crash_method => "none",                   # Skip PATH's crash phase: with Backstop() on, the crash step stalls (e.g. refcalib 2085)   
+            :crash_method => "pnewton", :nms_initial_reference_factor => 2,   
                                                         # and PATH then burns the iteration limit; starting Newton steps from the warm start solves directly
             :output => "yes", :output_major_iterations => "yes", :output_major_iterations_frequency => 1,
             :output_minor_iterations => "yes", :output_minor_iterations_frequency => 500,
@@ -168,7 +170,8 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing)
             isfile(p) && load_point!(MGE, p)
             println("\n================ ", year, " (benchmark) ================")
             flush(stdout)
-            stt, res = solve(iters = 2000, tol = 1e-5, prox = 0.0, restarts = 2)
+            # stt, res = solve(iters = 2000, tol = 1e-5, prox = 0.0, restarts = 2)   
+            stt, res = solve(iters = 2000, tol = 1e-5, prox = 1e-2, restarts = 2)    # Same proximal perturbation 1e-2 as the period solves
             println("benchmark ", stt, " res ", res)
             flush(stdout)
             warm!()
@@ -224,6 +227,16 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing)
             #     ef = (pk * lv(MGE[:k0][r]) + pl * lv(MGE[:l0][r])) / (pk * kold[r] + pl * lprev[r])
             #     JuMP.set_start_value(get_variable(MGE[:GPROD][r]), get(base, "GPROD[$r]", 1.0) * gfac[r] / ef)
             # end
+            gfac = Dict(r => gprev[r] > 0 ? lv(MGE[:gdp0][r]) / gprev[r] : 1.0 for r in REGIONS)   
+            scale!(gfac)   
+            if simu == 0   
+                for r in REGIONS   
+                    pk = get(base, "PK[$r]", 1.0)   
+                    pl = get(base, "PL[$r]", 1.0)   
+                    ef = (pk * lv(MGE[:k0][r]) + pl * lv(MGE[:l0][r])) / (pk * kold[r] + pl * lprev[r])   
+                    JuMP.set_start_value(get_variable(MGE[:GPROD][r]), get(base, "GPROD[$r]", 1.0) * gfac[r] / ef)   
+                end   
+            end   
             MPSGE.update_internal_start_values!(MGE)
             println("\n================ ", year, " ================")
             flush(stdout)
@@ -231,8 +244,9 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing)
             isfile(p) && load_point!(MGE, p)
 
             # 1) proximal solve; 2) retry from the pre-solve starts; 3) damping: ramp the advance in
-            stt, res = solve(prox = 1e-4, restarts = 3, iters = 30_000)
-            if !(ok(stt) || (isfinite(res) && res <= 1e-4 && gap() <= 1e-4))
+            # stt, res = solve(prox = 1e-4, restarts = 3, iters = 30_000)   
+            stt, res = solve(prox = 1e-2, restarts = 3, iters = 30_000)  #  Uniform proximal perturbation 1e-2
+            if !(ok(stt) || (isfinite(res) && res <= 1e-4 && (simu != 0 || gap() <= 1e-4)))   # GDP gap only applies under TFP calibration (simu = 0)
                 println("  scaled retry ", stt, " res ", res, " gap ", gap())
                 flush(stdout)
                 for v in all_variables(jm)
@@ -255,7 +269,7 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing)
                 MPSGE.update_internal_start_values!(MGE)
                 stt, res = solve(prox = 1e-4, restarts = 2, iters = 20_000)
             end
-            if !(ok(stt) || (isfinite(res) && res <= 1e-4 && gap() <= 1e-4))
+            if !(ok(stt) || (isfinite(res) && res <= 1e-4 && (simu != 0 || gap() <= 1e-4)))   # GDP gap only applies under TFP calibration (simu = 0)
                 println("  damping ", stt, " res ", res, " gap ", gap())
                 flush(stdout)
                 full = Dict(r => (lv(MGE[:l0][r]), lv(MGE[:k0][r]), lv(MGE[:gdp0][r])) for r in REGIONS)
