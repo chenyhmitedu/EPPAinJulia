@@ -36,4 +36,38 @@ results = Recursive(B, 0; rer = @isdefined(RER) ? RER : nothing)
 
 using DataFrames, XLSX
 
+d           = results[3]                                                 # rgdp
+df_rgdp     = DataFrame(year   = [k[1] for k in keys(d)],
+                        region = [k[2] for k in keys(d)],
+                        value  = collect(values(d)))
+
+d           = results[4]                                                 # rgdp
+df_ftotco2  = DataFrame(year   = [k[1] for k in keys(d)],
+                        region = [k[2] for k in keys(d)],
+                        value  = collect(values(d)))
+
+d           = results[5]                                                 # rgdp
+df_eb       = DataFrame(year   = [k[1] for k in keys(d)],
+                        tech   = [k[2] for k in keys(d)],
+                        region = [k[3] for k in keys(d)],
+                        value  = collect(values(d)))
+
+
+sort!(df_rgdp, [:year, :region])
+sort!(df_ftotco2, [:year, :region])
+sort!(df_eb, [:year, :tech, :region])
+
+# multiple tabs at once
+
+outdir = joinpath(@__DIR__, "results")
+isdir(outdir) || mkpath(outdir) 
+outfile = joinpath(outdir, "results_$(filename[1:end-3]).xlsx")
+
+XLSX.writetable(outfile,
+    "rgdp"      => df_rgdp,
+    "ftotco2"   => df_ftotco2,
+    "eb"        => df_eb, 
+    overwrite = true)
+
+
 

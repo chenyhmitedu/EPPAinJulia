@@ -38,6 +38,7 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing)
 
     rgdp     = Dict{Tuple{Int, Symbol}, Float64}((y, r) => 0.0 for y in years, r in REGIONS)
     ftotco2  = Dict{Tuple{Int, Symbol}, Float64}((y, r) => 0.0 for y in years, r in REGIONS)
+    eb       = Dict{Tuple{Int, Symbol, Symbol}, Float64}((y, x, r) => 0.0 for y in years, x in BKS, r in REGIONS)
 
     bau_path = normpath(joinpath(@__DIR__, "..", "data", "bau.jld2"))
     bau      = nothing
@@ -306,9 +307,12 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing)
             end
             rgdp[year, r]           = value(MGE[:RGDP][r])
             ftotco2[year, r]        = value(MGE[:FTOTCO2][r])
+            for i in BKS
+                eb[year, i, r]          = value(MGE[:EB][i, r])
+            end
         end
     end
   
-    return MGE, rgdp, ftotco2, gdp0, ftotco20
+    return gdp0, ftotco20, rgdp, ftotco2, eb
 
 end
