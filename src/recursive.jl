@@ -39,12 +39,15 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing)
     rgdp     = Dict{Tuple{Int, Symbol}, Float64}((y, r) => 0.0 for y in years, r in REGIONS)
     ftotco2  = Dict{Tuple{Int, Symbol}, Float64}((y, r) => 0.0 for y in years, r in REGIONS)
     eb       = Dict{Tuple{Int, Symbol, Symbol}, Float64}((y, x, r) => 0.0 for y in years, x in BKS, r in REGIONS)
-
+    pbc      = Dict{Tuple{Int, Symbol, Symbol}, Float64}((y, x, r) => 0.0 for y in years, x in BKS, r in REGIONS)
+    cp       = Dict{Tuple{Int, Symbol}, Float64}((y, r) => 0.0 for y in years, r in REGIONS)
+    ct       = Dict{Tuple{Int, Symbol, Symbol, Symbol}, Float64}((y, e, g, r) => 0.0 for y in years, e=SCO2_ENERGY, g=AC_SECTORS, r=REGIONS) 
+     
     bau_path = normpath(joinpath(@__DIR__, "..", "data", "bau.jld2"))
     bau      = nothing
     spdir = joinpath(@__DIR__, "..", "savepoint", casename)
     mkpath(spdir)       # If spdir already exists as a directory, Julia continues without changing its contents.
-    println(simu == 0 ? "\nTFP calibration (simu = 0)" : "\nendogenous GDP, GPROD from bau.jld2 (simu = 1)")
+    println(simu == 0 ? "\nTFP calibration (simu = 0)" : "\nendogenous GDP, GPROD from bau.jld2 (simu != 0)")
     println("savepoint ", spdir)
     flush(stdout)
 
@@ -106,7 +109,7 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing)
                                                         # [:kwargs] retrieves the dictionary entry whose key is the Julia symbol :kwargs
         empty!(kw)                                      # Delete every entry in PATH's options dict, so the solve that follows uses only the options merged in on the next line
         merge!(kw, Dict{Symbol,Any}(
-            :cumulative_iteration_limit => iters, :minor_iteration_limit => 100_000, :major_iteration_limit => 400,
+            :cumulative_iteration_limit => iters, :minor_iteration_limit => 1_000, :major_iteration_limit => 400,
             :convergence_tolerance => tol, :proximal_perturbation => prox, :restart_limit => restarts,
             # :crash_method => "none",                   # Skip PATH's crash phase: with Backstop() on, the crash step stalls (e.g. refcalib 2085)   
             :crash_method => "pnewton", :nms_initial_reference_factor => 2,   
@@ -150,7 +153,7 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing)
         # Exogenous parameters for this period
         gprev = Dict(r => lv(MGE[:gdp0][r]) for r in REGIONS)            # previous GDP target (used by damping)
         lprev = Dict(r => lv(MGE[:l0][r]) for r in REGIONS)              # previous labor endowment
-        if simu == 1
+        if simu != 0
             bau = load("./data/bau.jld2")
             for r in REGIONS
                 set_value!(MGE[:gprod0][r], bau["gprod0"][year, r])
@@ -215,7 +218,7 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing)
             # start below (quantities * gfac, GPROD * gfac / ef) is still used, but only by the scaled retry further down.
             # Reason: in refcalib 2095 the gfac-scaled start sent PATH cycling on m_c[PK[USA]] / i_b[RA[USA]] until the
             # iteration limit, while the unscaled start solves 2095 in about 20 major iterations. Same rule in every period
-            # and scenario. Under simu = 1, GPROD now starts at its bau value set above (it was overwritten by the formula).
+            # and scenario. Under simu != 0, GPROD now starts at its bau value set above (it was overwritten by the formula).
             # Default start-value growth is now the GDP-target growth gfac (was the capital growth kfac): the first attempt
             # scales the quantity starts by gfac. gfac is computed here, after gdp0 is advanced, with the same formula the retry
             # below uses; kfac is still computed above and is not used for the starts any more.
@@ -258,14 +261,14 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing)
                 # productivity that makes factor-endowment growth match the GDP target. Start values only.
                 gfac = Dict(r => gprev[r] > 0 ? lv(MGE[:gdp0][r]) / gprev[r] : 1.0 for r in REGIONS)
                 scale!(gfac)
-                #if simu == 0
-                    for r in REGIONS
-                        pk = get(base, "PK[$r]", 1.0)
-                        pl = get(base, "PL[$r]", 1.0)
-                        ef = (pk * lv(MGE[:k0][r]) + pl * lv(MGE[:l0][r])) / (pk * kold[r] + pl * lprev[r])    # factor-endowment growth
-                        JuMP.set_start_value(get_variable(MGE[:GPROD][r]), get(base, "GPROD[$r]", 1.0) * gfac[r] / ef)
-                    end
-                #end
+                
+                for r in REGIONS
+                    pk = get(base, "PK[$r]", 1.0)
+                    pl = get(base, "PL[$r]", 1.0)
+                    ef = (pk * lv(MGE[:k0][r]) + pl * lv(MGE[:l0][r])) / (pk * kold[r] + pl * lprev[r])    # factor-endowment growth
+                    JuMP.set_start_value(get_variable(MGE[:GPROD][r]), get(base, "GPROD[$r]", 1.0) * gfac[r] / ef)
+                end
+
                 MPSGE.update_internal_start_values!(MGE)
                 stt, res = solve(prox = 1e-4, restarts = 2, iters = 20_000)
             end
@@ -321,12 +324,20 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing)
             end
             rgdp[year, r]           = value(MGE[:RGDP][r])
             ftotco2[year, r]        = value(MGE[:FTOTCO2][r])
+            cp[year, r]             = value(MGE[:CP][r])
+            
             for i in BKS
-                eb[year, i, r]          = value(MGE[:EB][i, r])
+                eb[year, i, r]      = value(MGE[:EB][i, r])
+                pbc[year, i, r]     = value(MGE[:PBC][i, r])
             end
+
+            for e in SCO2_ENERGY, g in AC_SECTORS
+                ct[year, e, g, r]   = value(MGE[:CT][e, g, r])
+            end
+
         end
     end
   
-    return gdp0, ftotco20, rgdp, ftotco2, eb
+    return gdp0, ftotco20, rgdp, ftotco2, eb, pbc, cp, ct
 
 end

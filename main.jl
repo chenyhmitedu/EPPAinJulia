@@ -52,10 +52,30 @@ df_eb       = DataFrame(year   = [k[1] for k in keys(d)],
                         region = [k[3] for k in keys(d)],
                         value  = collect(values(d)))
 
+d           = results[6]
+df_pbc      = DataFrame(year   = [k[1] for k in keys(d)],
+                        tech   = [k[2] for k in keys(d)],
+                        region = [k[3] for k in keys(d)],
+                        value  = collect(values(d)))
+
+d           = results[7]
+df_cp       = DataFrame(year   = [k[1] for k in keys(d)],
+                        region = [k[2] for k in keys(d)],
+                        value  = collect(values(d)))
+
+d           = results[8]
+df_ct      = DataFrame(year   = [k[1] for k in keys(d)],
+                        energy= [k[2] for k in keys(d)],
+                        sector= [k[3] for k in keys(d)],
+                        region = [k[4] for k in keys(d)],
+                        value  = collect(values(d)))
 
 sort!(df_rgdp, [:year, :region])
 sort!(df_ftotco2, [:year, :region])
 sort!(df_eb, [:year, :tech, :region])
+sort!(df_pbc, [:year, :tech, :region])
+sort!(df_cp, [:year, :region])
+sort!(df_ct, [:year, :energy, :sector, :region])
 
 # multiple tabs at once
 
@@ -67,6 +87,9 @@ XLSX.writetable(outfile,
     "rgdp"      => df_rgdp,
     "ftotco2"   => df_ftotco2,
     "eb"        => df_eb, 
+    "pbc"       => df_pbc,
+    "cp"        => df_cp,
+    "ct"        => df_ct,
     overwrite = true)
 
 

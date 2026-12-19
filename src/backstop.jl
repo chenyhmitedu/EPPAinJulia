@@ -46,18 +46,16 @@ function Backstop(MGE, B)
         BE[e=BKSEN, g=BKS, r=REGIONS],                    (description = "Combusted energy use by energy, sector, and region in EJ", lower_bound = 0, start = 0)
     end)            
 
-    for i in BKS
-        @production(MGE, EB[i, r=REGIONS], [t = 0, s = 0.3, s1 => s = 0.0, s2 => s1 = 0.5, s3 => s1 = 0.0, s4 => s3 = 0.5, s5 => s3 = 0.0], begin
-            @output(PD[:elec, r],B.bout[i, r], t, taxes = [Tax(RA[r], B.td[r, :elec])])
-            @input(PL[r], B.binl[i, r] , s4)    
-            @input(PK[r], B.bink[i, r] , s4)    
-            @input(PL[r], B.bintl[i, r] , s2)    
-            @input(PK[r], B.bintk[i, r] , s2)    
-            [@input(PBC[i, r], B.binf[i, e, r] , s5, taxes = [Tax(RA[r], B.bintif[i, e, r])]) for e in BKSEN]...    # Backstop power buys its fuel from the backstop-only market PBC (was PAC[:coal, :elec, r])
-            @input(PBF[i, r], 0.01, s)  
-        end)
-    end
-
+    @production(MGE, EB[i=BKS, r=REGIONS], [t = 0, s = 0.3, s1 => s = 0.0, s2 => s1 = 0.5, s3 => s1 = 0.0, s4 => s3 = 0.5, s5 => s3 = 0.0], begin
+        @output(PD[:elec, r],B.bout[i, r], t, taxes = [Tax(RA[r], B.td[r, :elec])])
+        @input(PL[r], B.binl[i, r] , s4)    
+        @input(PK[r], B.bink[i, r] , s4)    
+        @input(PL[r], B.bintl[i, r] , s2)    
+        @input(PK[r], B.bintk[i, r] , s2)    
+        [@input(PBC[i, r], B.binf[i, e, r] , s5, taxes = [Tax(RA[r], B.bintif[i, e, r])]) for e in BKSEN]...    # Backstop power buys its fuel from the backstop-only market PBC (was PAC[:coal, :elec, r])
+        @input(PBF[i, r], 0.01, s)  
+    end)
+    
     # ACB supplies the backstop-only market PBC[g, r], not the regular PAC market, so the backstop no longer shares
     # PAC[e, :elec, r] with the power technologies. It still pays the carbon tax CT[e, :elec, r] on the fuel it buys.
     for e in BKSEN, g in BKS, r in REGIONS
