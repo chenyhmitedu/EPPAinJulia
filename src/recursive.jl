@@ -26,7 +26,7 @@ function load_point!(m, path)
 
 end
 
-function Recursive(B::NamedTuple, setting::Int64; rer = nothing)   
+function Recursive(B::NamedTuple, setting::Int64; rer = nothing, policy = nothing)   
 
     simu     = isdefined(Main, :simu) ? Int(Main.simu) : Int(setting)       # 0: TFP calibration (refcalib), 1: GPROD from bau.jld2
     casename = isdefined(Main, :filename) ? splitext(basename(Main.filename))[1] : "refcalib"
@@ -165,7 +165,18 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing)
         simu == 0 ? rer = nothing : rer
 
         for r in REGIONS                                                  
-            set_value!(MGE[:co2cap][r], rer === nothing ? 1.0e6 * B.ftotco20[r] : bau["ftotco20"][year, r] * rer[r, year]) 
+            # set_value!(MGE[:co2cap][r], rer === nothing ? 1.0e6 * B.ftotco20[r] : bau["ftotco20"][year, r] * rer[r, year])
+            if !@isdefined(policy)
+                set_value!(MGE[:co2cap][r], 1.0e6 * B.ftotco20[r])
+            elseif policy[r][1] == :cpq
+                if (year < policy[r][2]) || (year > policy[r][3])
+                    set_value!(MGE[:co2cap][r], 1.0e6 * B.ftotco20[r])
+                else
+                    set_value!(MGE[:co2cap][r], bau["ftotco20"][year, r] * rer[r, year])
+                end
+            else
+                set_value!(MGE[:co2cap][r], 1.0e6 * B.ftotco20[r])
+            end   
         end
 
         if t == 1                                                         # Benchmark

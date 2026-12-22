@@ -9,7 +9,6 @@ A value of `1` keeps the reference emissions.
 
 include(joinpath(@__DIR__, "refcalib.jl"))
 simu = 1
-policy = :cpq
 
 RER = gams_table("""
         2023  2025  2030  2035  2040  2045  2050  2055  2060  2065  2070  2075  2080  2085  2090  2095  2100
@@ -31,3 +30,23 @@ RER = gams_table("""
    REA  1.10  1.10  0.90  0.80  0.70  0.60  0.50  0.45  0.40  0.35  0.30  0.25  0.25  0.25  0.25  0.25  0.25
    KOR  1.10  1.10  0.90  0.80  0.70  0.60  0.50  0.45  0.40  0.35  0.30  0.25  0.25  0.25  0.25  0.25  0.25
    IDZ  1.10  1.10  0.90  0.80  0.70  0.60  0.50  0.45  0.40  0.35  0.30  0.25  0.25  0.25  0.25  0.25  0.25""")
+
+POLICY = Dict{Symbol, Tuple{Symbol, Int, Int}}()
+POLICY[:USA] = (:cpq, 2035, 2100)
+POLICY[:CAN] = (:cpq, 2035, 2100)
+POLICY[:MEX] = (:cpq, 2035, 2100)
+POLICY[:JPN] = (:cpq, 2035, 2100)
+POLICY[:ANZ] = (:cpq, 2035, 2100)
+POLICY[:EUR] = (:cpq, 2035, 2100)
+POLICY[:ROE] = (:cpq, 2035, 2100)
+POLICY[:RUS] = (:cpq, 2035, 2100)
+POLICY[:ASI] = (:cpq, 2035, 2100)
+POLICY[:CHN] = (:cpq, 2035, 2100)
+POLICY[:IND] = (:cpq, 2035, 2100)
+POLICY[:BRA] = (:cpq, 2035, 2100)
+POLICY[:AFR] = (:cpq, 2035, 2100)
+POLICY[:MES] = (:cpq, 2035, 2100)
+POLICY[:LAM] = (:cpq, 2035, 2100)
+POLICY[:REA] = (:cpq, 2035, 2100)
+POLICY[:KOR] = (:cpq, 2035, 2100)
+POLICY[:IDZ] = (:cpq, 2035, 2100)

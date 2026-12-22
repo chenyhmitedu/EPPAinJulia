@@ -32,7 +32,7 @@ end
 
 case = joinpath(@__DIR__, "active/", filename)
 include(case)
-results = Recursive(B, 0; rer = @isdefined(RER) ? RER : nothing)   
+results = Recursive(B, 0; rer = @isdefined(RER) ? RER : nothing, policy = @isdefined(POLICY) ? POLICY : nothing)   
 
 using DataFrames, XLSX
 
