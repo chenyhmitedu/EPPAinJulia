@@ -7,4 +7,4 @@ Solve periods come from the `other_period` sheet of `data/satellite.xlsx`.
 
 simu        = 0
 RER         = nothing
-
+POLICY      = nothing

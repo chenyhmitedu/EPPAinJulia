@@ -42,6 +42,7 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing, policy = nothin
     pbc      = Dict{Tuple{Int, Symbol, Symbol}, Float64}((y, x, r) => 0.0 for y in years, x in BKS, r in REGIONS)
     cp       = Dict{Tuple{Int, Symbol}, Float64}((y, r) => 0.0 for y in years, r in REGIONS)
     ct       = Dict{Tuple{Int, Symbol, Symbol, Symbol}, Float64}((y, e, g, r) => 0.0 for y in years, e=SCO2_ENERGY, g=AC_SECTORS, r=REGIONS) 
+    acb      = Dict{Tuple{Int, Symbol, Symbol, Symbol}, Float64}((y, e, g, r) => 0.0 for y in years, e=BKSEN, g=BKS, r=REGIONS) 
      
     bau_path = normpath(joinpath(@__DIR__, "..", "data", "bau.jld2"))
     bau      = nothing
@@ -166,7 +167,7 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing, policy = nothin
 
         for r in REGIONS                                                  
             # set_value!(MGE[:co2cap][r], rer === nothing ? 1.0e6 * B.ftotco20[r] : bau["ftotco20"][year, r] * rer[r, year])
-            if !@isdefined(policy)
+            if policy === nothing
                 set_value!(MGE[:co2cap][r], 1.0e6 * B.ftotco20[r])
             elseif policy[r][1] == :cpq
                 if (year < policy[r][2]) || (year > policy[r][3])
@@ -338,7 +339,7 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing, policy = nothin
             cp[year, r]             = value(MGE[:CP][r])
             
             for i in BKS
-                eb[year, i, r]      = value(MGE[:EB][i, r])
+                eb[year, i, r]      = value(MGE[:EB][i, r])*B.bout[i, r]
                 pbc[year, i, r]     = value(MGE[:PBC][i, r])
             end
 
@@ -346,9 +347,13 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing, policy = nothin
                 ct[year, e, g, r]   = value(MGE[:CT][e, g, r])
             end
 
+            for e in BKSEN, g in BKS
+                acb[year, e, g, r]   = value(MGE[:ACB][e, g, r])*B.binf[g, e, r]
+            end
+
         end
     end
   
-    return gdp0, ftotco20, rgdp, ftotco2, eb, pbc, cp, ct
+    return gdp0, ftotco20, rgdp, ftotco2, eb, pbc, cp, ct, acb
 
 end

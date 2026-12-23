@@ -36,18 +36,18 @@ results = Recursive(B, 0; rer = @isdefined(RER) ? RER : nothing, policy = @isdef
 
 using DataFrames, XLSX
 
-d           = results[3]                                                 # rgdp
+d           = Dict((y, r) => v * 10 for ((y, r), v) in results[3])                                                 
 df_rgdp     = DataFrame(year   = [k[1] for k in keys(d)],
                         region = [k[2] for k in keys(d)],
                         value  = collect(values(d)))
 
-d           = results[4]                                                 # ftotco2
+d           = results[4]                                                 
 df_ftotco2  = DataFrame(year   = [k[1] for k in keys(d)],
                         region = [k[2] for k in keys(d)],
                         value  = collect(values(d)))
 
-d           = results[5]                                                 # eb
-df_eb       = DataFrame(year   = [k[1] for k in keys(d)],
+d = Dict((y, tech, r) => v * B.eprod0_over_xp0[r] * 1000/3.6 for ((y, tech, r), v) in results[5])
+df_bbout    = DataFrame(year   = [k[1] for k in keys(d)],
                         tech   = [k[2] for k in keys(d)],
                         region = [k[3] for k in keys(d)],
                         value  = collect(values(d)))
@@ -64,18 +64,41 @@ df_cp       = DataFrame(year   = [k[1] for k in keys(d)],
                         value  = collect(values(d)))
 
 d           = results[8]
-df_ct      = DataFrame(year   = [k[1] for k in keys(d)],
-                        energy= [k[2] for k in keys(d)],
-                        sector= [k[3] for k in keys(d)],
+df_ct       = DataFrame(year   = [k[1] for k in keys(d)],
+                        energy = [k[2] for k in keys(d)],
+                        sector = [k[3] for k in keys(d)],
+                        region = [k[4] for k in keys(d)],
+                        value  = collect(values(d)))
+
+d = Dict{Tuple{Int, Symbol, Symbol, Symbol}, Float64}()
+for ((y, e, tech, r), v) in results[9]
+    d[(y, e, tech, r)] = if tech == :colcap30
+        v * B.ejuse_over_euse[e, :cele, r]
+    elseif tech == :colcap95
+        v * B.ejuse_over_euse[e, :cele, r]
+    elseif tech == :ngcc
+        v * B.ejuse_over_euse[e, :gele, r]
+    elseif tech == :ngcap
+        v * B.ejuse_over_euse[e, :gele, r]
+    else
+        error("No ejuse_over_euse rule for tech $tech")
+    end
+end
+
+df_eeib     = DataFrame(year   = [k[1] for k in keys(d)],
+                        energy = [k[2] for k in keys(d)],
+                        tech   = [k[3] for k in keys(d)],
                         region = [k[4] for k in keys(d)],
                         value  = collect(values(d)))
 
 sort!(df_rgdp, [:year, :region])
 sort!(df_ftotco2, [:year, :region])
-sort!(df_eb, [:year, :tech, :region])
+sort!(df_bbout, [:year, :tech, :region])
 sort!(df_pbc, [:year, :tech, :region])
 sort!(df_cp, [:year, :region])
 sort!(df_ct, [:year, :energy, :sector, :region])
+sort!(df_eeib, [:year, :energy, :tech, :region])
+
 
 # multiple tabs at once
 
@@ -84,12 +107,13 @@ isdir(outdir) || mkpath(outdir)
 outfile = joinpath(outdir, "results_$(filename[1:end-3]).xlsx")
 
 XLSX.writetable(outfile,
-    "rgdp"      => df_rgdp,
-    "ftotco2"   => df_ftotco2,
-    "eb"        => df_eb, 
-    "pbc"       => df_pbc,
-    "cp"        => df_cp,
-    "ct"        => df_ct,
+    "rgdp (bnUSD)"      => df_rgdp,
+    "ftotco2 (MtCO2)"   => df_ftotco2,
+    "bbout (TWh)"       => df_bbout, 
+    "pbc"               => df_pbc,
+    "cp"                => df_cp,
+    "ct"                => df_ct,
+    "eeib (EJ)"         => df_eeib,
     overwrite = true)
 
 
