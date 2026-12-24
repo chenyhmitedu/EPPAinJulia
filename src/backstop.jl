@@ -30,6 +30,7 @@ function Backstop(MGE, B)
 
     @parameters(MGE, begin
         bres[i=BKS, r=REGIONS], 0.01,                     (description = "Backstop resource supply")
+        bsout[i=BKS, r=REGIONS], B.bout[i, r],            (description = "Backstop output")
     end)
 
     @sectors(MGE, begin    
@@ -47,7 +48,7 @@ function Backstop(MGE, B)
     end)            
 
     @production(MGE, EB[i=BKS, r=REGIONS], [t = 0, s = 0.3, s1 => s = 0.0, s2 => s1 = 0.5, s3 => s1 = 0.0, s4 => s3 = 0.5, s5 => s3 = 0.0], begin
-        @output(PD[:elec, r],B.bout[i, r], t, taxes = [Tax(RA[r], B.td[r, :elec])])
+        @output(PD[:elec, r], bsout[i, r], t, taxes = [Tax(RA[r], B.td[r, :elec])])
         @input(PL[r], B.binl[i, r] , s4)    
         @input(PK[r], B.bink[i, r] , s4)    
         @input(PL[r], B.bintl[i, r] , s2)    
@@ -60,8 +61,8 @@ function Backstop(MGE, B)
     # PAC[e, :elec, r] with the power technologies. It still pays the carbon tax CT[e, :elec, r] on the fuel it buys.
     for e in BKSEN, g in BKS, r in REGIONS
         @production(MGE, ACB[e, g, r], [t=0, s=0], begin
-            @output(PBC[g, r],  B.binf[g, e, r], t)
-            @input(PA[e, r],       B.binf[g, e, r],       s, taxes=[Tax(RA[r], CT[e, :elec, r] * (1-B.frseq[g]))])
+            @output(PBC[g, r],      B.binf[g, e, r], t)
+            @input(PA[e, r],        B.binf[g, e, r],       s, taxes=[Tax(RA[r], CT[e, :elec, r] * (1-B.frseq[g]))])
         end)
     end
 

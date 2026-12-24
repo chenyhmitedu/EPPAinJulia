@@ -169,8 +169,8 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing, policy = nothin
             # set_value!(MGE[:co2cap][r], rer === nothing ? 1.0e6 * B.ftotco20[r] : bau["ftotco20"][year, r] * rer[r, year])
             if policy === nothing
                 set_value!(MGE[:co2cap][r], 1.0e6 * B.ftotco20[r])
-            elseif policy[r][1] == :cpq
-                if (year < policy[r][2]) || (year > policy[r][3])
+            elseif haskey(policy, (:cpq, r))
+                if (year < policy[:cpq, r][1]) || (year > policy[:cpq, r][2])
                     set_value!(MGE[:co2cap][r], 1.0e6 * B.ftotco20[r])
                 else
                     set_value!(MGE[:co2cap][r], bau["ftotco20"][year, r] * rer[r, year])

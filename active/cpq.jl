@@ -31,22 +31,13 @@ RER = gams_table("""
    KOR  1.10  1.10  0.90  0.80  0.70  0.60  0.50  0.45  0.40  0.35  0.30  0.25  0.25  0.25  0.25  0.25  0.25
    IDZ  1.10  1.10  0.90  0.80  0.70  0.60  0.50  0.45  0.40  0.35  0.30  0.25  0.25  0.25  0.25  0.25  0.25""")
 
-POLICY = Dict{Symbol, Tuple{Symbol, Int, Int}}()
-POLICY[:USA] = (:cpq, 2035, 2100)
-POLICY[:CAN] = (:cpq, 2035, 2100)
-POLICY[:MEX] = (:cpq, 2035, 2100)
-POLICY[:JPN] = (:cpq, 2035, 2100)
-POLICY[:ANZ] = (:cpq, 2035, 2100)
-POLICY[:EUR] = (:cpq, 2035, 2100)
-POLICY[:ROE] = (:cpq, 2035, 2100)
-POLICY[:RUS] = (:cpq, 2035, 2100)
-POLICY[:ASI] = (:cpq, 2035, 2100)
-POLICY[:CHN] = (:cpq, 2035, 2100)
-POLICY[:IND] = (:cpq, 2035, 2100)
-POLICY[:BRA] = (:cpq, 2035, 2100)
-POLICY[:AFR] = (:cpq, 2035, 2100)
-POLICY[:MES] = (:cpq, 2035, 2100)
-POLICY[:LAM] = (:cpq, 2035, 2100)
-POLICY[:REA] = (:cpq, 2035, 2100)
-POLICY[:KOR] = (:cpq, 2035, 2100)
-POLICY[:IDZ] = (:cpq, 2035, 2100)
+POLICY = Dict{Tuple{Symbol, Symbol}, Tuple{Int, Int}}()
+ACTIVE = Dict{Tuple{Symbol, Symbol}, Tuple{Int, Int}}()
+
+for r in [:USA, :CAN, :MEX, :JPN, :ANZ, :EUR, :ROE, :RUS, :ASI, :CHN, :IND, :BRA, :AFR, :MES, :LAM, :REA, :KOR, :IDZ]
+        POLICY[:cpq, r]         = (2035, 2100)
+        ACTIVE[:colcap30, r]    = (2030, 2100)
+        ACTIVE[:colcap95, r]    = (2030, 2100)
+        ACTIVE[:ngcc, r]        = (2030, 2100)
+        ACTIVE[:ngcap, r]       = (2030, 2100)
+end
