@@ -32,12 +32,7 @@ RER = gams_table("""
    IDZ  1.10  1.10  0.90  0.80  0.70  0.60  0.50  0.45  0.40  0.35  0.30  0.25  0.25  0.25  0.25  0.25  0.25""")
 
 POLICY = Dict{Tuple{Symbol, Symbol}, Tuple{Int, Int}}()
-ACTIVE = Dict{Tuple{Symbol, Symbol}, Tuple{Int, Int}}()
 
 for r in [:USA, :CAN, :MEX, :JPN, :ANZ, :EUR, :ROE, :RUS, :ASI, :CHN, :IND, :BRA, :AFR, :MES, :LAM, :REA, :KOR, :IDZ]
         POLICY[:cpq, r]         = (2035, 2100)
-        ACTIVE[:colcap30, r]    = (2030, 2100)
-        ACTIVE[:colcap95, r]    = (2030, 2100)
-        ACTIVE[:ngcc, r]        = (2030, 2100)
-        ACTIVE[:ngcap, r]       = (2030, 2100)
 end

@@ -26,7 +26,7 @@ function load_point!(m, path)
 
 end
 
-function Recursive(B::NamedTuple, setting::Int64; rer = nothing, policy = nothing)   
+function Recursive(B::NamedTuple, setting::Int64; rer = nothing, active::Dict{Tuple{Symbol, Symbol}, Tuple{Int, Int}}, policy = nothing)   
 
     simu     = isdefined(Main, :simu) ? Int(Main.simu) : Int(setting)       # 0: TFP calibration (refcalib), 1: GPROD from bau.jld2
     casename = isdefined(Main, :filename) ? splitext(basename(Main.filename))[1] : "refcalib"
@@ -165,7 +165,14 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing, policy = nothin
 
         simu == 0 ? rer = nothing : rer
 
-        for r in REGIONS                                                  
+        for r in REGIONS
+            for i in BKS
+                if (year < active[i, r][1]) || (year > active[i, r][2])
+                    set_value!(MGE[:bsout][i, r], 1e-6 * B.bout[i, r])
+                else
+                    set_value!(MGE[:bsout][i, r], B.bout[i, r])
+                end
+            end
             # set_value!(MGE[:co2cap][r], rer === nothing ? 1.0e6 * B.ftotco20[r] : bau["ftotco20"][year, r] * rer[r, year])
             if policy === nothing
                 set_value!(MGE[:co2cap][r], 1.0e6 * B.ftotco20[r])
