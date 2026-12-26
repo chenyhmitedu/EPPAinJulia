@@ -109,13 +109,6 @@ function Backstop(MGE, B)
         unique!(MGE.final_demands[PW[r]])
     end
 
-    for i in BKS, r in REGIONS
-        set_start_value(EB[i, r], 1e-10)
-        set_lower_bound(EB[i, r], 1e-10)
-        #set_start_value(PBF[i, r], 1e-10)
-        #set_lower_bound(PBF[i, r], 1e-10)
-    end
-
     return MGE
 
 end
