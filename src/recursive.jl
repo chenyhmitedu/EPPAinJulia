@@ -38,12 +38,14 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing, active::Dict{Tu
 
     rgdp     = Dict{Tuple{Int, Symbol}, Float64}((y, r) => 0.0 for y in years, r in REGIONS)
     ftotco2  = Dict{Tuple{Int, Symbol}, Float64}((y, r) => 0.0 for y in years, r in REGIONS)
-    eb       = Dict{Tuple{Int, Symbol, Symbol}, Float64}((y, x, r) => 0.0 for y in years, x in BKS, r in REGIONS)
+#    eb       = Dict{Tuple{Int, Symbol, Symbol}, Float64}((y, x, r) => 0.0 for y in years, x in BKS, r in REGIONS)
+    bbout    = Dict{Tuple{Int, Symbol, Symbol}, Float64}((y, x, r) => 0.0 for y in years, x in BKS, r in REGIONS)
     pbc      = Dict{Tuple{Int, Symbol, Symbol}, Float64}((y, x, r) => 0.0 for y in years, x in BKS, r in REGIONS)
     cp       = Dict{Tuple{Int, Symbol}, Float64}((y, r) => 0.0 for y in years, r in REGIONS)
     ct       = Dict{Tuple{Int, Symbol, Symbol, Symbol}, Float64}((y, e, g, r) => 0.0 for y in years, e=SCO2_ENERGY, g=AC_SECTORS, r=REGIONS) 
     acb      = Dict{Tuple{Int, Symbol, Symbol, Symbol}, Float64}((y, e, g, r) => 0.0 for y in years, e=BKSEN, g=BKS, r=REGIONS) 
-     
+    bbres    = Dict{Tuple{Symbol, Symbol, Int}, Float64}()
+
     bau_path = normpath(joinpath(@__DIR__, "..", "data", "bau.jld2"))
     bau      = nothing
     spdir = joinpath(@__DIR__, "..", "savepoint", casename)
@@ -224,9 +226,17 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing, active::Dict{Tu
                 set_value!(MGE[:k0][r], max(knew, 1e-8))
                 kfac[r] = kold[r] > 0 ? knew / kold[r] : 1.0
     
-                # Fixed factor
+                # TSF endowment
                 for j in BKS 
-                    set_value!(MGE[:bres][j, r], 0.01 * (year-years[1]))
+                    #set_value!(MGE[:bres][j, r], 0.01 * (year-years[1]))
+                    if year <= active[j, r][1]
+                        bbres[j, r, year] = max(1e-5, 0.01 * 0.014 * B.xat0[r, :elec])
+                    else
+                        bbres[j, r, year] = 0.01 * (1.064 * (bbout[years[t-1], j, r] - (1-0.05)^(years[t-1] - years[t-2]) * bbout[years[t-2], j, r])) +
+                                            (1-0.05)^(years[t-1] - years[t-2]) * bbres[j, r, years[t-1]]
+                                            
+                    end
+                    set_value!(MGE[:bres][j, r], bbres[j, r, year])
                 end
 
                 # The only reason recursive.jl still updates gdp0 under simu != 0 is for reporting and diagnostics
@@ -346,7 +356,7 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing, active::Dict{Tu
             cp[year, r]             = value(MGE[:CP][r])
             
             for i in BKS
-                eb[year, i, r]      = value(MGE[:EB][i, r])*B.bout[i, r]
+                bbout[year, i, r]   = value(MGE[:EB][i, r])*B.bout[i, r]
                 pbc[year, i, r]     = value(MGE[:PBC][i, r])
             end
 
@@ -361,6 +371,6 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing, active::Dict{Tu
         end
     end
   
-    return gdp0, ftotco20, rgdp, ftotco2, eb, pbc, cp, ct, acb
+    return gdp0, ftotco20, rgdp, ftotco2, bbout, pbc, cp, ct, acb
 
 end
