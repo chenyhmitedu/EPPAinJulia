@@ -34,8 +34,8 @@ function Backstop(MGE, B)
     end)
 
     @sectors(MGE, begin    
-        EB[i=BKS, r=REGIONS],                             (description = "Backstop power output")
-        ACB[e=BKSEN, g=BKS, r=REGIONS],                   (description = "Activity level for combusted energy used by backstop technologies")
+        EB[i=BKS, r=REGIONS],                             (description = "Backstop power output", start = 0)
+        ACB[e=BKSEN, g=BKS, r=REGIONS],                   (description = "Activity level for combusted energy used by backstop technologies", start = 0)
     end)
 
     @commodities(MGE, begin
@@ -45,15 +45,16 @@ function Backstop(MGE, B)
    
     @auxiliaries(MGE, begin         
         BE[e=BKSEN, g=BKS, r=REGIONS],                    (description = "Combusted energy use by energy, sector, and region in EJ", lower_bound = 0, start = 0)
+        TBE[g=BKS, r=REGIONS],                            (description = "Rate of tax instrument on backstop fuel use", lower_bound = 0, start = 0)                              
     end)            
 
-    @production(MGE, EB[i=BKS, r=REGIONS], [t = 0, s = 0, s1 => s = 0.3, s2 => s1 = 0, s31 => s2 = 0.5, s32 => s2 = 0.5], begin
+    @production(MGE, EB[i=BKS, r=REGIONS], [t = 0, s = 0.1, s1 => s = 0.3, s2 => s1 = 0, s31 => s2 = 0.5, s32 => s2 = 0.5], begin
         @output(PD[:elec, r], bsout[i, r], t, taxes = [Tax(RA[r], B.td[r, :elec])])
         @input(PL[r], B.binl[i, r] , s32)    
         @input(PK[r], B.bink[i, r] , s32)    
         @input(PL[r], B.bintl[i, r] , s31)    
         @input(PK[r], B.bintk[i, r] , s31)    
-        [@input(PBC[i, r], B.binf[i, e, r] , s, taxes = [Tax(RA[r], B.bintif[i, e, r])]) for e in BKSEN]...    # Backstop power buys its fuel from the backstop-only market PBC (was PAC[:coal, :elec, r])
+        [@input(PBC[i, r], B.binf[i, e, r] , s, taxes = [Tax(RA[r], TBE[i, r]), Tax(RA[r], B.bintif[i, e, r])]) for e in BKSEN]...    # Backstop power buys its fuel from the backstop-only market PBC (was PAC[:coal, :elec, r])
         @input(PBF[i, r], 0.01, s1)  
     end)
     
@@ -75,6 +76,26 @@ function Backstop(MGE, B)
                     0.0
                 end
         @aux_constraint(MGE, BE[e, g, r], BE[e, g, r] - expr)
+    end
+
+    # compensated_demand(EB[g, r], PBC[g, r], :s) is fuel demand per unit of EB activity at current prices, 
+    # not total fuel demand. It doesn't depend on the level of EB, so it doesn't go to zero when output does. 
+    # So even with EB = 0, the row is F = binf − cd(prices, TBE), and it rises strictly with TBE, which pins 
+    # down a unique value: 1) If, at current prices, a unit of the idle backstop would use no more fuel than 
+    # benchmark (cd ≤ binf at TBE = 0), then TBE = 0; 2) If, at current prices, it would use more fuel than 
+    # benchmark, the solution has TBE > 0, just enough to make cd = binf. That's why the cpq run shows 96 
+    # inactive backstop-years with positive TBE, for example RUS ngcap in 2023 at 0.425 and REA ngcc at 0.365. 
+    # Since EB = 0, that tax applies to zero fuel and raises no revenue. It does raise the unit cost an idle 
+    # backstop would face if it entered, which is consistent with the floor: any entry has to meet it.
+    
+    for r in REGIONS, g in BKS
+        efs = [e for e in BKSEN if B.binf[g, e, r] > 0]
+        if length(efs) == 1
+            e = efs[1]
+            @aux_constraint(MGE, TBE[g, r], B.binf[g, e, r] - compensated_demand(EB[g, r], PBC[g, r], :s))
+        else
+            @aux_constraint(MGE, TBE[g, r], TBE[g, r])   # no fuel: pins TBE to 0
+        end
     end
 
     # Overwrite the demand block in core.jl

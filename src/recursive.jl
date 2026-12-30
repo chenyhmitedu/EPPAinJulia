@@ -46,6 +46,7 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing, active::Dict{Tu
     acb      = Dict{Tuple{Int, Symbol, Symbol, Symbol}, Float64}((y, e, g, r) => 0.0 for y in years, e=BKSEN, g=BKS, r=REGIONS) 
     bbres    = Dict{Tuple{Symbol, Symbol, Int}, Float64}()
     pbf      = Dict{Tuple{Int, Symbol, Symbol}, Float64}((y, x, r) => 0.0 for y in years, x in BKS, r in REGIONS)
+    tbe      = Dict{Tuple{Int, Symbol, Symbol}, Float64}((y, x, r) => 0.0 for y in years, x in BKS, r in REGIONS)
 
     bau_path = normpath(joinpath(@__DIR__, "..", "data", "bau.jld2"))
     bau      = nothing
@@ -360,6 +361,14 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing, active::Dict{Tu
                 bbout[year, i, r]   = value(MGE[:EB][i, r])*B.bout[i, r]
                 pbc[year, i, r]     = value(MGE[:PBC][i, r])
                 pbf[year, i, r]     = value(MGE[:PBF][i, r])
+
+                # For reporting purposes. See explanation above the auxiliary constraint for TBE in backstop.jl
+                if bbout[year, i, r] == 0
+                    tbe[year, i, r]     = 0
+                else
+                    tbe[year, i, r]     = value(MGE[:TBE][i, r])
+                end
+
             end
 
             for e in SCO2_ENERGY, g in AC_SECTORS
@@ -373,6 +382,6 @@ function Recursive(B::NamedTuple, setting::Int64; rer = nothing, active::Dict{Tu
         end
     end
   
-    return gdp0, ftotco20, rgdp, ftotco2, bbout, pbc, cp, ct, acb, pbf
+    return gdp0, ftotco20, rgdp, ftotco2, bbout, pbc, cp, ct, acb, pbf, tbe
 
 end

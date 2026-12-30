@@ -97,6 +97,12 @@ df_pbf      = DataFrame(year   = [k[1] for k in keys(d)],
                         region = [k[3] for k in keys(d)],
                         value  = collect(values(d)))
 
+d           = results[11]
+df_tbe      = DataFrame(year   = [k[1] for k in keys(d)],
+                        tech   = [k[2] for k in keys(d)],
+                        region = [k[3] for k in keys(d)],
+                        value  = collect(values(d)))
+
 sort!(df_rgdp, [:year, :region])
 sort!(df_ftotco2, [:year, :region])
 sort!(df_bbout, [:year, :tech, :region])
@@ -105,7 +111,7 @@ sort!(df_cp, [:year, :region])
 sort!(df_ct, [:year, :energy, :sector, :region])
 sort!(df_eeib, [:year, :energy, :tech, :region])
 sort!(df_pbf, [:year, :tech, :region])
-
+sort!(df_tbe, [:year, :tech, :region])
 
 # multiple tabs at once
 
@@ -122,6 +128,7 @@ XLSX.writetable(outfile,
     "ct"                => df_ct,
     "eeib (EJ)"         => df_eeib,
     "pbf"               => df_pbf,
+    "tbe"               => df_tbe,
     overwrite = true)
 
 
